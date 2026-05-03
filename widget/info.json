@@ -1,0 +1,30 @@
+{
+  "name": "c3Charts",
+  "title": "C3 Charts Beta",
+  "subTitle": "Render custom chart data from JSON fields or related module data",
+  "version": "1.3.0",
+  "published_date": "1742358040",
+  "metadata": {
+    "description": "Enhanced C3 Charts widget that can render custom charts from C3 compatible JSON content in module fields, or generate charts from related module data on view detail pages. Supports pie, donut, bar, and line charts with relationship-based data aggregation.",
+    "pages": [
+      "Dashboard",
+      "Reports",
+      "View Panel",
+      "List View"
+    ],
+    "certified": "No",
+    "publisher": null,
+    "compatibility": [
+      "7.3.1",
+      "7.4.0",
+      "7.5.0",
+      "7.6.0"
+    ],
+    "snapshots": [],
+    "help_online": "",
+    "windowClass": "Full Width",
+    "size": "lg",
+    "standalone": false
+  },
+  "development": true
+}

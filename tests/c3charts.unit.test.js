@@ -1,0 +1,511 @@
+"use strict";
+
+// Pure-JS unit tests for the c3charts widget — no SOAR, no angular bootstrap.
+// We load the widget source files, capture their angular registrations via a
+// minimal shim, and test the service factory directly. This keeps the tests
+// fast and CI-friendly while still exercising the actual production code
+// (not a hand-copied parallel implementation).
+
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const WIDGET_DIR = path.resolve(
+    __dirname,
+    "..",
+    "widget"
+);
+
+// --- Angular shim: capture factory(name, fn) registrations -----------------
+function makeAngularShim() {
+    const factories = {};
+    const angular = {
+        copy: (v) => JSON.parse(JSON.stringify(v)),
+        module() {
+            return {
+                factory(name, defOrFn) {
+                    // Service can be registered as factory(name, [deps..., fn])
+                    // or factory(name, fn). Normalize.
+                    const fn = Array.isArray(defOrFn) ? defOrFn[defOrFn.length - 1] : defOrFn;
+                    factories[name] = fn;
+                    return this;
+                },
+                controller() { return this; }
+            };
+        }
+    };
+    return { angular, factories };
+}
+
+function loadWidgetService() {
+    // chartService.buildAggregationQuery now delegates to the standalone
+    // chartQuery.js module via window.c3chartsChartQuery — load that into
+    // the same vm context first so the delegation resolves. (chartQuery.js
+    // is a UMD that attaches to `self`/`this` in the browser; we map that
+    // to a fresh `window` global here.)
+    const queryWindow = {};
+    const queryCtx = { window: queryWindow, self: queryWindow, console };
+    vm.createContext(queryCtx);
+    vm.runInContext(
+        fs.readFileSync(path.join(WIDGET_DIR, "widgetAssets", "js", "chartQuery.js"), "utf8"),
+        queryCtx
+    );
+
+    const src = fs.readFileSync(
+        path.join(WIDGET_DIR, "widgetAssets", "js", "chartService.js"),
+        "utf8"
+    );
+    const { angular, factories } = makeAngularShim();
+    const ctx = { angular, console, window: queryWindow };
+    vm.createContext(ctx);
+    vm.runInContext(src, ctx);
+    // chartService factory's $inject deps aren't actually exercised by the
+    // pure helpers we test, so stubs are fine.
+    const stubDeps = [
+        /* $q */ null,
+        /* $http */ null,
+        /* API */ {},
+        /* Query */ function () {},
+        /* Entity */ function () {},
+        /* appModulesService */ {},
+        /* modelMetadatasService */ {}
+    ];
+    return factories.chartService.apply(null, stubDeps);
+}
+
+function loadConnectorRegistry() {
+    // Loads index.js (registry UMD) + c3Connectors.js + d3Connectors.js
+    // into a fresh vm context. Stubs c3/d3 globals because their render
+    // paths aren't exercised here. Returns { registry, ctx }.
+    const root = {};
+    const ctx = {
+        window: root, self: root, console,
+        c3: { generate: () => ({ destroy: () => {} }) },
+        d3: { max: () => 1, scaleSequential: () => () => '#000', interpolateOrRd: () => '#000', interpolateGreens: () => '#000', select: () => ({ append: () => ({ attr: () => ({}), }) }) },
+    };
+    // The connector files reference `root.c3chartsConnectors` and
+    // `root.c3` — stash those on `self` so the IIFE wrappers find them.
+    Object.assign(root, { c3: ctx.c3, d3: ctx.d3 });
+    vm.createContext(ctx);
+    vm.runInContext(
+        fs.readFileSync(path.join(WIDGET_DIR, "widgetAssets", "js", "connectors", "index.js"), "utf8"),
+        ctx
+    );
+    vm.runInContext(
+        fs.readFileSync(path.join(WIDGET_DIR, "widgetAssets", "js", "connectors", "c3Connectors.js"), "utf8"),
+        ctx
+    );
+    // d3Connectors.js calls into d3 at module top-level (var d3 = root.d3) —
+    // safe because we stubbed it. Loading it only registers; rendering would
+    // need a richer d3 stub which we skip for these tests.
+    vm.runInContext(
+        fs.readFileSync(path.join(WIDGET_DIR, "widgetAssets", "js", "connectors", "d3Connectors.js"), "utf8"),
+        ctx
+    );
+    return { registry: root.c3chartsConnectors, ctx };
+}
+
+function loadExampleCatalog() {
+    const src = fs.readFileSync(
+        path.join(WIDGET_DIR, "widgetAssets", "js", "exampleCatalog.js"),
+        "utf8"
+    );
+    const ctx = { window: {}, console };
+    vm.createContext(ctx);
+    vm.runInContext(src, ctx);
+    return ctx.window.c3ChartsExamples;
+}
+
+describe("chartService.buildAggregationQuery", () => {
+    let service;
+    beforeAll(() => { service = loadWidgetService(); });
+
+    test("scoped: adds <module>.uuid filter when currentModule + recordId provided", () => {
+        const q = service.buildAggregationQuery(
+            { groupByField: "name", customFilters: { limit: 1000 } },
+            "alerts",
+            "rec-123"
+        );
+        expect(q.logic).toBe("AND");
+        const scopeFilter = q.filters.find((f) => f.field === "alerts.uuid");
+        expect(scopeFilter).toEqual({ field: "alerts.uuid", operator: "in", value: ["rec-123"] });
+    });
+
+    test("unscoped: no <module>.uuid filter when scope args are absent", () => {
+        const q = service.buildAggregationQuery(
+            { groupByField: "name", customFilters: { limit: 1000 } },
+            null,
+            null
+        );
+        expect(q.logic).toBe("AND");
+        // No filter should reference a "<module>.uuid" path.
+        expect((q.filters || []).some((f) => /\.uuid$/.test(f.field))).toBe(false);
+        // count + groupby aggregates still emitted.
+        const ops = q.aggregates.map((a) => a.operator).sort();
+        expect(ops).toEqual(["count", "groupby"]);
+    });
+
+    test("unscoped: omitting either arg leaves the filter off", () => {
+        const q1 = service.buildAggregationQuery({ groupByField: "name", customFilters: {} }, "alerts", null);
+        const q2 = service.buildAggregationQuery({ groupByField: "name", customFilters: {} }, null, "rec-123");
+        expect((q1.filters || []).some((f) => /\.uuid$/.test(f.field))).toBe(false);
+        expect((q2.filters || []).some((f) => /\.uuid$/.test(f.field))).toBe(false);
+    });
+
+    test("malformed sort entries (string 'ASC') are scrubbed before send", () => {
+        // Regression: edit.controller seeds customFilters.sort = ['ASC'].
+        // chartService must drop bare-string entries; otherwise SOAR 400s.
+        const q = service.buildAggregationQuery(
+            { groupByField: "name", customFilters: { limit: 1000, sort: ["ASC"] } },
+            null,
+            null
+        );
+        expect(Array.isArray(q.sort) ? q.sort.some((s) => typeof s === "string") : false).toBe(false);
+    });
+
+    test("picklist groupby uses .itemValue + adds color/orderIndex aggregates", () => {
+        const q = service.buildAggregationQuery(
+            { groupByField: "severity", customFilters: { limit: 1000 } },
+            null,
+            null
+        );
+        const groupByAgg = q.aggregates.find((a) => a.alias === "groupValue");
+        expect(groupByAgg.field).toBe("severity.itemValue");
+        expect(q.aggregates.some((a) => a.alias === "color")).toBe(true);
+        expect(q.aggregates.some((a) => a.alias === "orderIndex")).toBe(true);
+        // Sort is set by the picklist branch.
+        expect(q.sort).toEqual([{ field: "severity.orderIndex", direction: "ASC" }]);
+    });
+});
+
+describe("chartService chart-type compatibility classes", () => {
+    let service;
+    beforeAll(() => { service = loadWidgetService(); });
+
+    test("classOfChartType returns the correct group", () => {
+        expect(service.classOfChartType("pie")).toBe("categorical");
+        expect(service.classOfChartType("donut")).toBe("categorical");
+        expect(service.classOfChartType("bar")).toBe("categorical");
+        expect(service.classOfChartType("horizontal-bar")).toBe("categorical");
+        expect(service.classOfChartType("line")).toBe("timeseries");
+        expect(service.classOfChartType("stacked-bar")).toBe("stacked");
+        expect(service.classOfChartType("nope")).toBe(null);
+    });
+
+    test("compatibleChartTypes returns the full class for a member", () => {
+        const compat = service.compatibleChartTypes("pie");
+        expect(compat).toContain("pie");
+        expect(compat).toContain("donut");
+        expect(compat).toContain("bar");
+        expect(compat).toContain("horizontal-bar");
+    });
+
+    test("compatibleChartTypes is a defensive copy (caller can mutate)", () => {
+        const a = service.compatibleChartTypes("pie");
+        a.push("nope");
+        const b = service.compatibleChartTypes("pie");
+        expect(b).not.toContain("nope");
+    });
+});
+
+describe("chartService.formatChartData with override type", () => {
+    let service;
+    beforeAll(() => { service = loadWidgetService(); });
+
+    const rows = [
+        { groupValue: "high", count: 5 },
+        { groupValue: "low", count: 2 }
+    ];
+
+    test("uses overrideType when provided (viewer switcher)", () => {
+        const out = service.formatChartData(rows, { chartType: "pie" }, "bar");
+        expect(out.data.type).toBe("bar");
+        expect(out.axis).toBeDefined();
+        expect(out.axis.x.type).toBe("category");
+    });
+
+    test("horizontal-bar maps to c3 bar with axis.rotated=true", () => {
+        const out = service.formatChartData(rows, { chartType: "horizontal-bar" });
+        expect(out.data.type).toBe("bar");
+        expect(out.axis.rotated).toBe(true);
+    });
+
+    test("falls back to config.chartType when overrideType missing", () => {
+        const out = service.formatChartData(rows, { chartType: "donut" });
+        expect(out.data.type).toBe("donut");
+        expect(out.donut).toBeDefined();
+    });
+});
+
+describe("example catalog", () => {
+    let catalog;
+    beforeAll(() => { catalog = loadExampleCatalog(); });
+
+    test("loads a non-empty array", () => {
+        expect(Array.isArray(catalog)).toBe(true);
+        expect(catalog.length).toBeGreaterThan(0);
+    });
+
+    test("every entry has the required shape", () => {
+        for (const ex of catalog) {
+            expect(typeof ex.id).toBe("string");
+            expect(typeof ex.title).toBe("string");
+            expect(Array.isArray(ex.appliesTo)).toBe(true);
+            expect(ex.appliesTo.length).toBeGreaterThan(0);
+            expect(ex.config).toBeDefined();
+            expect(["json", "aggregate"]).toContain(ex.config.dataMode);
+            if (ex.config.dataMode === "aggregate") {
+                expect(typeof ex.config.relatedModule).toBe("string");
+                expect(typeof ex.config.chartType).toBe("string");
+                // groupByField is required for c3 categorical/stacked/gauge
+                // chart types but not for d3 connectors that derive their
+                // own dimensions (mitre-heatmap, calendar-heatmap). The
+                // connector registry is the source of truth, but we don't
+                // bootstrap angular here — list the connector ids that
+                // legitimately omit groupByField.
+                const NO_GROUPBY = ["mitre-heatmap", "calendar-heatmap"];
+                if (NO_GROUPBY.indexOf(ex.config.chartType) === -1) {
+                    expect(typeof ex.config.groupByField).toBe("string");
+                }
+            }
+        }
+    });
+
+    test("filter-by-module: alerts entries surface when module=alerts", () => {
+        const filtered = catalog.filter((ex) => ex.appliesTo.includes("alerts"));
+        expect(filtered.length).toBeGreaterThan(0);
+        // None of the alerts entries should leak entries scoped to other modules.
+        for (const ex of filtered) {
+            expect(ex.appliesTo).toContain("alerts");
+        }
+    });
+
+    test("ids are unique", () => {
+        const ids = catalog.map((e) => e.id);
+        expect(new Set(ids).size).toBe(ids.length);
+    });
+});
+
+// ---- Connector registry --------------------------------------------------
+describe("connector registry", () => {
+    let registry;
+    beforeAll(() => { registry = loadConnectorRegistry().registry; });
+
+    test("exposes register/get/list/ids", () => {
+        expect(typeof registry.register).toBe("function");
+        expect(typeof registry.get).toBe("function");
+        expect(typeof registry.list).toBe("function");
+        expect(typeof registry.ids).toBe("function");
+    });
+
+    test("registers all shipped c3 + d3 connectors", () => {
+        const ids = registry.ids();
+        // c3 set
+        ["pie", "donut", "bar", "horizontal-bar", "line", "area",
+         "stacked-bar", "stacked-area", "gauge"].forEach((id) => {
+            expect(ids).toContain(id);
+        });
+        // d3 set
+        expect(ids).toContain("mitre-heatmap");
+        expect(ids).toContain("calendar-heatmap");
+    });
+
+    test("get returns the registered connector by id", () => {
+        const pie = registry.get("pie");
+        expect(pie).not.toBeNull();
+        expect(pie.id).toBe("pie");
+        expect(pie.engine).toBe("c3");
+        expect(Array.isArray(pie.needs)).toBe(true);
+    });
+
+    test("get returns null for unknown id", () => {
+        expect(registry.get("does-not-exist")).toBeNull();
+    });
+
+    test("register is idempotent on id collision", () => {
+        const before = registry.list().length;
+        registry.register({ id: "pie", name: "DUPE", engine: "c3", render: () => {} });
+        const after = registry.list().length;
+        expect(after).toBe(before);
+        // Original wins; the dupe must NOT have replaced it.
+        expect(registry.get("pie").name).not.toBe("DUPE");
+    });
+
+    test("ignores registrations missing an id", () => {
+        const before = registry.list().length;
+        registry.register({});
+        registry.register(null);
+        registry.register({ name: "no-id" });
+        expect(registry.list().length).toBe(before);
+    });
+
+    test("list returns a defensive copy (caller mutation doesn't affect registry)", () => {
+        const a = registry.list();
+        a.push({ id: "junk" });
+        expect(registry.list().length).toBe(a.length - 1);
+    });
+
+    test("gauge connector ships defaultsByModule + defaultsForModule()", () => {
+        const gauge = registry.get("gauge");
+        expect(gauge.defaultsByModule).toBeDefined();
+        expect(typeof gauge.defaultsForModule).toBe("function");
+        expect(gauge.defaultsForModule("alerts")).toEqual({
+            groupByField: "ackSlaStatus", gaugeNumeratorValue: "Met",
+        });
+        expect(gauge.defaultsForModule("incidents").groupByField).toBe("state");
+        expect(gauge.defaultsForModule("nope")).toBeNull();
+    });
+
+    test("d3 connectors expose loadData + demoFixture", () => {
+        ["mitre-heatmap", "calendar-heatmap"].forEach((id) => {
+            const c = registry.get(id);
+            expect(c.engine).toBe("d3");
+            expect(typeof c.loadData).toBe("function");
+            expect(typeof c.demoFixture).toBe("function");
+        });
+    });
+});
+
+// ---- chartService formatter branches -------------------------------------
+describe("chartService.formatChartData — gauge", () => {
+    let service;
+    beforeAll(() => { service = loadWidgetService(); });
+
+    test("emits 0% gauge for empty rows", () => {
+        const out = service.formatChartData([], { chartType: "gauge", gaugeNumeratorValue: "Met" });
+        expect(out.data.type).toBe("gauge");
+        expect(out.data.columns[0][1]).toBe(0);
+    });
+
+    test("uses exact gaugeNumeratorValue match for numerator", () => {
+        const rows = [
+            { groupValue: "Met", count: 75 },
+            { groupValue: "Missed", count: 25 },
+        ];
+        const out = service.formatChartData(rows, { chartType: "gauge", gaugeNumeratorValue: "Met" });
+        expect(out.data.columns[0][0]).toBe("Met");
+        expect(out.data.columns[0][1]).toBe(75); // 75/100 = 75%
+    });
+
+    test("falls back to positive-status hint when no exact match", () => {
+        const rows = [
+            { groupValue: "Open", count: 30 },
+            { groupValue: "Closed", count: 70 },
+        ];
+        // No gaugeNumeratorValue specified — should pick "Closed" via hint list.
+        const out = service.formatChartData(rows, { chartType: "gauge" });
+        expect(out.data.columns[0][0]).toBe("Closed");
+        expect(out.data.columns[0][1]).toBe(70);
+    });
+
+    test("falls back to first row when neither exact nor hint matches", () => {
+        const rows = [
+            { groupValue: "Alpha", count: 4 },
+            { groupValue: "Beta", count: 6 },
+        ];
+        const out = service.formatChartData(rows, { chartType: "gauge" });
+        expect(out.data.columns[0][0]).toBe("Alpha");
+        expect(out.data.columns[0][1]).toBe(40);
+    });
+});
+
+describe("chartService.formatChartData — pivotForStacked", () => {
+    let service;
+    beforeAll(() => { service = loadWidgetService(); });
+
+    test("two-dimensional groupby produces one column per series + groups", () => {
+        const rows = [
+            { groupValue: "High",   seriesValue: "Open",   count: 10 },
+            { groupValue: "High",   seriesValue: "Closed", count: 5 },
+            { groupValue: "Medium", seriesValue: "Open",   count: 20 },
+            { groupValue: "Medium", seriesValue: "Closed", count: 15 },
+        ];
+        const out = service.formatChartData(rows, {
+            chartType: "stacked-bar",
+            secondaryGroupByField: "status",
+        });
+        expect(out.data.type).toBe("bar");
+        expect(out.data.groups[0]).toEqual(["Open", "Closed"]);
+        // X categories
+        expect(out.axis.x.categories).toEqual(["High", "Medium"]);
+        // Series columns: each is [name, ...counts in xCategory order]
+        const open = out.data.columns.find((c) => c[0] === "Open");
+        const closed = out.data.columns.find((c) => c[0] === "Closed");
+        expect(open).toEqual(["Open", 10, 20]);
+        expect(closed).toEqual(["Closed", 5, 15]);
+    });
+
+    test("missing cells fill in as 0", () => {
+        const rows = [
+            { groupValue: "A", seriesValue: "X", count: 7 },
+            { groupValue: "B", seriesValue: "Y", count: 3 },
+        ];
+        const out = service.formatChartData(rows, {
+            chartType: "stacked-bar", secondaryGroupByField: "s",
+        });
+        const x = out.data.columns.find((c) => c[0] === "X");
+        const y = out.data.columns.find((c) => c[0] === "Y");
+        // X has only A=7 → [X,7,0]; Y has only B=3 → [Y,0,3]
+        expect(x).toEqual(["X", 7, 0]);
+        expect(y).toEqual(["Y", 0, 3]);
+    });
+
+    test("topN collapses long-tail X buckets into Other", () => {
+        const rows = [
+            { groupValue: "A", seriesValue: "S", count: 100 },
+            { groupValue: "B", seriesValue: "S", count: 80 },
+            { groupValue: "C", seriesValue: "S", count: 5 },
+            { groupValue: "D", seriesValue: "S", count: 3 },
+            { groupValue: "E", seriesValue: "S", count: 1 },
+        ];
+        const out = service.formatChartData(rows, {
+            chartType: "stacked-bar", secondaryGroupByField: "s", topN: 2,
+        });
+        expect(out.axis.x.categories).toEqual(["A", "B", "Other"]);
+        const s = out.data.columns.find((c) => c[0] === "S");
+        // A=100, B=80, Other=5+3+1=9
+        expect(s).toEqual(["S", 100, 80, 9]);
+    });
+});
+
+describe("chartService.formatChartData — single-dim topN", () => {
+    let service;
+    beforeAll(() => { service = loadWidgetService(); });
+
+    test("collapses tail into Other and preserves the kept order desc", () => {
+        const rows = [
+            { groupValue: "Splunk",   count: 31 },
+            { groupValue: "Armis",    count: 938 },
+            { groupValue: "Sentinel", count: 22 },
+            { groupValue: "Cortex",   count: 9 },
+            { groupValue: "Elastic",  count: 14 },
+        ];
+        const out = service.formatChartData(rows, { chartType: "bar", topN: 2 });
+        // Sorted desc, then top-2 kept + Other.
+        const labels = out.data.columns.map((c) => c[0]);
+        expect(labels[0]).toBe("Armis");
+        expect(labels[1]).toBe("Splunk");
+        expect(labels[2]).toBe("Other");
+        const otherCount = out.data.columns.find((c) => c[0] === "Other")[1];
+        expect(otherCount).toBe(22 + 9 + 14);
+    });
+
+    test("topN is a no-op when count <= topN", () => {
+        const rows = [
+            { groupValue: "A", count: 5 },
+            { groupValue: "B", count: 2 },
+        ];
+        const out = service.formatChartData(rows, { chartType: "bar", topN: 5 });
+        expect(out.data.columns.map((c) => c[0])).toEqual(["A", "B"]);
+    });
+
+    test("topN <= 0 / unset is a no-op", () => {
+        const rows = [
+            { groupValue: "A", count: 5 },
+            { groupValue: "B", count: 2 },
+            { groupValue: "C", count: 1 },
+        ];
+        const out = service.formatChartData(rows, { chartType: "bar" });
+        expect(out.data.columns.length).toBe(3);
+    });
+});
