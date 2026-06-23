@@ -259,6 +259,22 @@
                 return;
             }
             $timeout(function() {
+                // c3.js is injected via a dynamic <script> tag in view.html,
+                // so on a hard page refresh the data fetch can resolve before
+                // c3 is on window. Without waiting, c3.generate is undefined,
+                // renderChart's catch flips noData=true, and the chart only
+                // appears after the user clicks the refresh icon (by which
+                // point the CDN has loaded). Retry briefly until c3 is ready.
+                var needsC3 = !$scope.activeConnector || $scope.activeConnector.engine !== 'd3';
+                if (needsC3 && (typeof window === 'undefined' || !window.c3 || !window.c3.generate)) {
+                    if (renderChart._c3Retries == null) renderChart._c3Retries = 0;
+                    if (renderChart._c3Retries < 100) { // ~5s
+                        renderChart._c3Retries++;
+                        $timeout(renderChart, 50, false);
+                        return;
+                    }
+                }
+                renderChart._c3Retries = 0;
                 if ($scope.chart) {
                     try { $scope.chart.destroy(); } catch (e) { /* registry-instance shape only */ }
                     $scope.chart = null;

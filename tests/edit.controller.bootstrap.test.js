@@ -73,6 +73,27 @@ beforeEach(() => {
   });
 });
 
+describe(`${editCtrlName} — applyExample sets widget title`, () => {
+  test("clicking an example copies its title onto config.title", () => {
+    const $rootScope = ng.injector(["ng"]).get("$rootScope");
+    const $scope = $rootScope.$new();
+    $controller(editCtrlName, { $scope: $scope });
+    $scope.config.title = "Old title";
+    // Use json mode so applyExample doesn't try to populate moduleFields,
+    // which is only initialized after a real module-load tick.
+    $scope.applyExample({ title: "Alerts by severity", config: { dataMode: "json" } });
+    expect($scope.config.title).toBe("Alerts by severity");
+  });
+
+  test("the example's display title overrides any title embedded in ex.config", () => {
+    const $rootScope = ng.injector(["ng"]).get("$rootScope");
+    const $scope = $rootScope.$new();
+    $controller(editCtrlName, { $scope: $scope });
+    $scope.applyExample({ title: "Display title", config: { title: "Embedded title", dataMode: "json" } });
+    expect($scope.config.title).toBe("Display title");
+  });
+});
+
 describe(`${editCtrlName} — DI bootstrap`, () => {
   test("instantiates against the cybersponse injector with only platform stubs", () => {
     const $rootScope = ng.injector(["ng"]).get("$rootScope");

@@ -222,6 +222,8 @@
             // Copy the example's saved-config shape onto config, then return
             // to the Configure tab so the user sees what got filled.
             angular.extend($scope.config, angular.copy(ex.config));
+            // Adopt the example's display title as the widget title.
+            if (ex.title) $scope.config.title = ex.title;
             // If the example is in aggregate mode and we're on a view panel,
             // keep the current scope preference; otherwise force off.
             var fieldsReady = $q.when();

@@ -58,7 +58,7 @@ test.describe("c3charts widget end-to-end validation", () => {
   });
 
   test("A: Boot health - page loads without critical errors", async () => {
-    await page.goto("http://localhost:4401");
+    await page.goto("http://localhost:14401");
 
     // Wait for the harness to stabilize
     await page.waitForLoadState("networkidle");
@@ -94,7 +94,7 @@ test.describe("c3charts widget end-to-end validation", () => {
 
   test("B: Edit modal opens for c3charts", async () => {
     // Navigate to harness home which should list available widgets
-    await page.goto("http://localhost:4401");
+    await page.goto("http://localhost:14401");
 
     // Look for c3charts widget in the available widgets list
     await page.waitForLoadState("domcontentloaded");
@@ -142,7 +142,7 @@ test.describe("c3charts widget end-to-end validation", () => {
   });
 
   test("B: Chart type dropdown and examples tab render", async () => {
-    await page.goto("http://localhost:4401");
+    await page.goto("http://localhost:14401");
     await page.waitForLoadState("domcontentloaded");
 
     // Look for examples or chart config UI
@@ -179,7 +179,7 @@ test.describe("c3charts widget end-to-end validation", () => {
   });
 
   test("C: Filter editor (cs-conditional) - Equals operator with picklist", async () => {
-    await page.goto("http://localhost:4401");
+    await page.goto("http://localhost:14401");
     await page.waitForLoadState("networkidle");
 
     // Look for filter editor controls
@@ -243,7 +243,7 @@ test.describe("c3charts widget end-to-end validation", () => {
   });
 
   test("C: Filter editor - Is In List operator with multiselect", async () => {
-    await page.goto("http://localhost:4401");
+    await page.goto("http://localhost:14401");
     await page.waitForLoadState("networkidle");
 
     const filterSection = page.locator(
@@ -292,7 +292,7 @@ test.describe("c3charts widget end-to-end validation", () => {
   });
 
   test("C: Filter editor - Is Null operator hides value cell", async () => {
-    await page.goto("http://localhost:4401");
+    await page.goto("http://localhost:14401");
     await page.waitForLoadState("networkidle");
 
     const filterSection = page.locator(
@@ -319,7 +319,7 @@ test.describe("c3charts widget end-to-end validation", () => {
   });
 
   test("D: Saved filter flows to API with correct structure", async () => {
-    await page.goto("http://localhost:4401");
+    await page.goto("http://localhost:14401");
     await page.waitForLoadState("networkidle");
 
     // Intercept /api/query calls
@@ -375,7 +375,7 @@ test.describe("c3charts widget end-to-end validation", () => {
   });
 
   test("E: Chart renders with filter applied - non-empty visualization", async () => {
-    await page.goto("http://localhost:4401");
+    await page.goto("http://localhost:14401");
     await page.waitForLoadState("networkidle");
 
     // Wait for chart SVG to render
@@ -399,7 +399,7 @@ test.describe("c3charts widget end-to-end validation", () => {
   });
 
   test("F: View page chrome - refresh icon, collapse toggle, title", async () => {
-    await page.goto("http://localhost:4401");
+    await page.goto("http://localhost:14401");
     await page.waitForLoadState("networkidle");
 
     // Look for view page chrome elements
