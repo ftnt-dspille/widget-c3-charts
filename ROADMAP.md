@@ -1,5 +1,10 @@
 # c3charts — Outstanding work
 
+> **⚠ Mostly DONE / superseded — kept for history.** The items below landed in
+> the connector-framework + framework-hardening passes; c3charts now ships from
+> the framework repo. Treat this as a historical snapshot, not an open backlog.
+> Active reference: the `c3charts` widget source in this dir + the framework repo.
+
 Snapshot of follow-ups left after the connector-framework + d3-flagship landing
 (MITRE heatmap, calendar heatmap, gauge, stacked, top-N).
 
