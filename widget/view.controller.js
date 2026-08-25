@@ -6,11 +6,11 @@
 (function () {
     angular
         .module('cybersponse')
-        .controller('c3Charts131DevCtrl', c3Charts131DevCtrl);
+        .controller('c3Charts132DevCtrl', c3Charts132DevCtrl);
 
-    c3Charts131DevCtrl.$inject = ['$scope', '$state', '$timeout', '$resource', '$http', 'API', 'Query', 'chartService', 'config'];
+    c3Charts132DevCtrl.$inject = ['$scope', '$state', '$timeout', '$resource', '$http', 'API', 'Query', 'chartService', 'config'];
 
-    function c3Charts131DevCtrl($scope, $state, $timeout, $resource, $http, API, Query, chartService, config) {
+    function c3Charts132DevCtrl($scope, $state, $timeout, $resource, $http, API, Query, chartService, config) {
         $scope.processing = true;
         $scope.config = config;
 
