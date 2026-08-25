@@ -29,7 +29,7 @@
  * harness boot.
  */
 // The factory below is also inlined into c3Connectors.js / d3Connectors.js
-// so each file installs the registry synchronously if missing — some hosts
+// so each file installs the registry synchronously if missing -- some hosts
 // (the dev harness's alphabetical asset loader) run those files before
 // this one, and deferring registration to a setTimeout fires too late
 // (angular bootstrap + controller init() happen on the same task).

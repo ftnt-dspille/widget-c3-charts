@@ -24,14 +24,14 @@ require("angular-mocks");
 angular.module("cybersponse", []); // eslint-disable-line no-undef
 
 // Derive the controller name from info.json so a version bump only touches
-// info.json — tests follow automatically. SOAR's harness suffixes "Dev"; the
+// info.json -- tests follow automatically. SOAR's harness suffixes "Dev"; the
 // version dots are stripped (1.3.0 -> 130).
 const widgetInfo = require("../widget/info.json");
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const versionSlug = widgetInfo.version.replace(/\./g, "");
 const editCtrlName = `edit${cap(widgetInfo.name)}${versionSlug}DevCtrl`;
 
-// Side-effect require — registers the edit controller on cybersponse.
+// Side-effect require -- registers the edit controller on cybersponse.
 require("../widget/edit.controller.js");
 
 const ng = window.angular; // eslint-disable-line no-undef
@@ -40,7 +40,7 @@ const ngInject = ng.mock.inject;
 
 // Allowlist mirroring what harness.module.js + the SOAR bundle provide at
 // runtime. If a controller injects something not on this list (and not a
-// core Angular built-in), instantiation will throw — that's the bug we
+// core Angular built-in), instantiation will throw -- that's the bug we
 // want to catch. Keep this list minimal so additions are deliberate.
 const PLATFORM_STUBS = {
   appModulesService: { load: () => Promise.resolve([]) },
@@ -54,7 +54,7 @@ const PLATFORM_STUBS = {
   SORT_ORDER: [{ value: "ASC", label: "Ascending" }],
   $uibModalInstance: { close: () => {}, dismiss: () => {} },
   config: {},
-  // ui.router providers — present in the SOAR bundle, not in vanilla angular-mocks.
+  // ui.router providers -- present in the SOAR bundle, not in vanilla angular-mocks.
   $state: { current: { name: "" }, params: {} },
   $stateParams: {},
   picklistsService: { getPicklistByName: () => Promise.resolve([]) },
@@ -73,7 +73,7 @@ beforeEach(() => {
   });
 });
 
-describe(`${editCtrlName} — applyExample sets widget title`, () => {
+describe(`${editCtrlName} -- applyExample sets widget title`, () => {
   test("clicking an example copies its title onto config.title", () => {
     const $rootScope = ng.injector(["ng"]).get("$rootScope");
     const $scope = $rootScope.$new();
@@ -94,11 +94,11 @@ describe(`${editCtrlName} — applyExample sets widget title`, () => {
   });
 });
 
-describe(`${editCtrlName} — DI bootstrap`, () => {
+describe(`${editCtrlName} -- DI bootstrap`, () => {
   test("instantiates against the cybersponse injector with only platform stubs", () => {
     const $rootScope = ng.injector(["ng"]).get("$rootScope");
     // We pass $scope and the modal locals as `locals` so the test doesn't
-    // depend on $rootScope mocking — every other dep MUST resolve through
+    // depend on $rootScope mocking -- every other dep MUST resolve through
     // the injector. That's what enforces the contract.
     let instance;
     expect(() => {

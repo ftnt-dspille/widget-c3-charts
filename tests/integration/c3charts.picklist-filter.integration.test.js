@@ -12,7 +12,7 @@
 //
 // This test confirms, against a live SOAR instance, that the canonical
 // shape narrows the result set while the old `.itemValue`-with-UUID shape
-// matches nothing — i.e. proves the bug existed and the fix resolves it.
+// matches nothing -- i.e. proves the bug existed and the fix resolves it.
 //
 // Skipped unless FORTISOAR_HOST/USERNAME/PASSWORD are set.
 
@@ -59,7 +59,7 @@ describeIfConfigured("c3charts picklist filter shape", () => {
       .filter((b) => b && b.uuid)
       .sort((a, b) => (b.count || 0) - (a.count || 0));
     if (buckets.length === 0) {
-      throw new Error(`no ${MODULE}.${ATTR} buckets returned — check module/attr or instance data`);
+      throw new Error(`no ${MODULE}.${ATTR} buckets returned -- check module/attr or instance data`);
     }
     picklistUuid = buckets[0].uuid;
     picklistLabel = buckets[0].label;
@@ -67,7 +67,7 @@ describeIfConfigured("c3charts picklist filter shape", () => {
     // Sanity preflight: hit the plain REST collection (not /api/query) with
     // the picklist UUID as a filter and confirm at least one record comes
     // back. This rules out "the bucket doesn't really have records" before
-    // any aggregate-shape comparison runs — if this fails, the rest of the
+    // any aggregate-shape comparison runs -- if this fails, the rest of the
     // suite's expectations would be meaningless.
     const sanity = await api({
       method: "GET",
@@ -161,7 +161,7 @@ describeIfConfigured("c3charts picklist filter shape", () => {
       return;
     }
 
-    // Confirm via plain REST that Critical alerts actually exist — without
+    // Confirm via plain REST that Critical alerts actually exist -- without
     // this, "0" from the broken shape would be ambiguous.
     const sanity = await api({
       method: "GET",
@@ -172,7 +172,7 @@ describeIfConfigured("c3charts picklist filter shape", () => {
 
     // Old chartService output: `<attr>.itemValue` with the UUID as value.
     // SOAR matches the picklist's label column against a UUID string and
-    // returns 0 — the user-visible symptom we're regressing against.
+    // returns 0 -- the user-visible symptom we're regressing against.
     const broken = await count({
       logic: "AND",
       filters: [{ field: `${ATTR}.itemValue`, operator: "in", value: [critical.uuid] }],

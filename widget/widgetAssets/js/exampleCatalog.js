@@ -8,7 +8,7 @@
  * widget config via `applyExample()` in edit.controller, so the shape
  * here mirrors what `save()` would produce.
  *
- * `appliesTo` is a list of module types the example is relevant to —
+ * `appliesTo` is a list of module types the example is relevant to --
  * the edit modal filters the visible catalog by the user's currently
  * selected module (or by the host module on a view panel).
  *
@@ -51,7 +51,7 @@
         {
             id: 'alerts.byType.bar',
             title: 'Alerts by type',
-            description: 'Horizontal bar chart of alerts grouped by alert type — long picklist labels stay legible.',
+            description: 'Horizontal bar chart of alerts grouped by alert type -- long picklist labels stay legible.',
             appliesTo: ['alerts'],
             config: {
                 dataMode: 'aggregate',
@@ -159,11 +159,11 @@
 
         // ----- Filtered examples ----------------------------------------
         // These show how to pre-fill `customFilters.filters`. Use the bare
-        // attribute name (e.g. `status`, not `status.itemValue`) — that's
+        // attribute name (e.g. `status`, not `status.itemValue`) -- that's
         // what cs-conditional needs to render the picklist value picker.
         // chartService.buildAggregationQuery suffixes `.itemValue` on
         // picklist filter fields automatically at query time, the same way
-        // it does for groupBy. `customFilters.logic` is required — without
+        // it does for groupBy. `customFilters.logic` is required -- without
         // it SOAR silently drops the filter and returns the unfiltered
         // baseline.
         {
@@ -265,7 +265,7 @@
         // ----- Gauge ----------------------------------------------------
         {
             id: 'alerts.ackSlaGauge',
-            title: 'Alert Ack SLA — % met',
+            title: 'Alert Ack SLA -- % met',
             description: 'Gauge showing percent of alerts that met the acknowledgement SLA. Uses ackSlaStatus picklist with numerator = "Met".',
             appliesTo: ['alerts'],
             config: {
@@ -296,7 +296,7 @@
         {
             id: 'alerts.mitreHeatmap',
             title: 'Alerts × MITRE ATT&CK heatmap',
-            description: 'Tactics in kill-chain order, techniques sized by alert count. Aggregates on the mitre_techniques module — count(alerts) groupby technique + tactic. Falls back to demo data when no alerts are linked to techniques.',
+            description: 'Tactics in kill-chain order, techniques sized by alert count. Aggregates on the mitre_techniques module -- count(alerts) groupby technique + tactic. Falls back to demo data when no alerts are linked to techniques.',
             appliesTo: ['alerts'],
             config: {
                 dataMode: 'aggregate',

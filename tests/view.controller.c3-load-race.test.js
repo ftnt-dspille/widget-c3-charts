@@ -9,7 +9,7 @@
 //
 // The fix is in view.controller.js: renderChart retries via $timeout while
 // window.c3 is not yet available. These tests bootstrap the real controller
-// against angular-mocks and verify both branches — retry-then-render when c3
+// against angular-mocks and verify both branches -- retry-then-render when c3
 // arrives late, and render-immediately when c3 is already on window.
 
 global.jasmine = global.jasmine || {};
@@ -83,7 +83,7 @@ function placeBindContainer(id) {
     document.body.appendChild(div);
 }
 
-describe(`${ctrlName} — c3 load race`, () => {
+describe(`${ctrlName} -- c3 load race`, () => {
     let originalC3;
     beforeEach(() => {
         originalC3 = window.c3;

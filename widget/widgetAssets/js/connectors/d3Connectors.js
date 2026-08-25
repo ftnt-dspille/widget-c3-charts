@@ -5,7 +5,7 @@
 /**
  * d3-engine connectors. Each renders directly into an SVG inside the
  * provided container element. Reuses the d3 build that c3 already loads
- * (window.d3) — no extra script tag needed.
+ * (window.d3) -- no extra script tag needed.
  *
  * Two flagship charts:
  *   - MITRE ATT&CK heatmap: alerts grouped by tactic × technique. SOC
@@ -14,11 +14,11 @@
  *     field. Reveals weekly cycles and ramp events at a glance.
  *
  * Both connectors expect the view controller to fetch their specialized
- * shape and pass it to render() — see view.controller.js helpers
+ * shape and pass it to render() -- see view.controller.js helpers
  * loadMitreData() and loadCalendarData().
  */
 (function (root) {
-  // Resolve d3 lazily — c3.min.js bundles d3 onto window.d3 but it loads
+  // Resolve d3 lazily -- c3.min.js bundles d3 onto window.d3 but it loads
   // from a CDN at view.html render time, which can race past this IIFE.
   // Capturing into a closure-local `var d3 = root.d3` here would freeze
   // the (still-undefined) value; resolving each call honors late loads.
@@ -26,7 +26,7 @@
     var live = root.d3;
     return live ? live[prop] : undefined;
   }});
-  // Install the registry synchronously if missing — the dev harness can
+  // Install the registry synchronously if missing -- the dev harness can
   // load this file before connectors/index.js. See the same comment in
   // c3Connectors.js.
   if (!root.c3chartsConnectors) {
@@ -40,7 +40,7 @@
   }
   var registry = root.c3chartsConnectors;
 
-  // Container teardown — DOM-safe (no innerHTML) so the harness's CSP /
+  // Container teardown -- DOM-safe (no innerHTML) so the harness's CSP /
   // sanitizer hooks stay happy.
   function clearContainer(container) {
     while (container && container.firstChild) {
@@ -51,7 +51,7 @@
   // ===================================================================
   // MITRE ATT&CK Heatmap
   // ===================================================================
-  // Canonical kill-chain order — render columns left-to-right in this
+  // Canonical kill-chain order -- render columns left-to-right in this
   // sequence so the chart reads as Initial Access → Impact.
   var MITRE_TACTICS = [
     'Reconnaissance', 'Resource Development', 'Initial Access', 'Execution',
@@ -188,12 +188,12 @@
   // relatedModule) and groups by the m2m relation `mitre_techniques.name`
   // and `mitre_techniques.tactics.name`. Two practical wins over the
   // earlier "aggregate on mitre_techniques" approach:
-  //   1. Chart-level customFilters apply to the alerts being counted —
+  //   1. Chart-level customFilters apply to the alerts being counted --
   //      e.g. `severity=Critical` narrows the heatmap as expected.
   //   2. The unit of count is "alerts" instead of "techniques", which is
   //      what the user actually wants to read off the chart.
   // Cost: an alert linked to N techniques is counted N times in total
-  // across the matrix — fine for a coverage overview (the count
+  // across the matrix -- fine for a coverage overview (the count
   // represents "alerts touching this technique"), would need __ignoreFields
   // de-dup for a strict per-alert tally.
   function loadMitreData(config, services) {
@@ -202,7 +202,7 @@
     var module = config.relatedModule || 'alerts';
 
     // Borrow the chart's filter list as-is. chartQuery normally drops empty
-    // rows, but the heatmap doesn't go through chartQuery — apply the same
+    // rows, but the heatmap doesn't go through chartQuery -- apply the same
     // cleanup inline so half-edited filter rows don't poison the request.
     var rawFilters = (config.customFilters && config.customFilters.filters) || [];
     var filters = rawFilters.filter(function (f) {
@@ -253,7 +253,7 @@
     if (!container) return { destroy: function () {} };
     clearContainer(container);
 
-    // Truncation banner — set by loadCalendarData when the year's record
+    // Truncation banner -- set by loadCalendarData when the year's record
     // count exceeded CALENDAR_MAX_RECORDS so the user knows the chart
     // doesn't reflect the full dataset.
     if (rows && rows.__truncated) {
@@ -299,7 +299,7 @@
       .style('font-family', 'inherit')
       .style('font-size', '10px');
 
-    // Day-of-week labels (Sun, Tue, Thu, Sat — every other for room)
+    // Day-of-week labels (Sun, Tue, Thu, Sat -- every other for room)
     ['Sun', '', 'Tue', '', 'Thu', '', 'Sat'].forEach(function (label, i) {
       if (!label) return;
       svg.append('text')
@@ -341,7 +341,7 @@
   }
 
   function calendarDemoFixture() {
-    // Generate a year of synthetic alert volume — Mon-Wed heavy, weekend
+    // Generate a year of synthetic alert volume -- Mon-Wed heavy, weekend
     // light, with a couple of incident spikes for visual interest.
     var rows = [];
     var today = new Date();
@@ -363,9 +363,9 @@
 
   // ---- Calendar live loader --------------------------------------------
   // SOAR's `groupby` with an `interval: "day"` parameter is silently
-  // ignored — server-side date bucketing isn't supported. So pull raw
+  // ignored -- server-side date bucketing isn't supported. So pull raw
   // records narrowed to the dateField over the last year, project just
-  // that field with __selectFields (verified honored — returns ~5 keys
+  // that field with __selectFields (verified honored -- returns ~5 keys
   // per record vs the ~105 a full payload carries), and bucket client-side
   // to YYYY-MM-DD counts.
   //
@@ -393,7 +393,7 @@
         if (v == null) return;
         // SOAR datetime fields come back as floating epoch seconds (e.g.
         // 1761328098.936) or as ISO strings depending on the field. Handle
-        // both — coerce to a Date, then key on YYYY-MM-DD UTC slice.
+        // both -- coerce to a Date, then key on YYYY-MM-DD UTC slice.
         var d = (typeof v === 'number') ? new Date(v * 1000) : new Date(v);
         if (isNaN(d.getTime())) return;
         var key = d.toISOString().slice(0, 10);
@@ -428,7 +428,7 @@
       var rows = Object.keys(byDate).map(function (k) {
         return { date: k, count: byDate[k] };
       });
-      // Decorate the array with a non-enumerable truncation flag — the
+      // Decorate the array with a non-enumerable truncation flag -- the
       // renderer reads it and surfaces a banner without us having to
       // change the row shape.
       Object.defineProperty(rows, '__truncated', { value: truncated });

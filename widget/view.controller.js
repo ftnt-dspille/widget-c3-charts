@@ -6,11 +6,11 @@
 (function () {
     angular
         .module('cybersponse')
-        .controller('c3Charts130DevCtrl', c3Charts130DevCtrl);
+        .controller('c3Charts131DevCtrl', c3Charts131DevCtrl);
 
-    c3Charts130DevCtrl.$inject = ['$scope', '$state', '$timeout', '$resource', '$http', 'API', 'Query', 'chartService', 'config'];
+    c3Charts131DevCtrl.$inject = ['$scope', '$state', '$timeout', '$resource', '$http', 'API', 'Query', 'chartService', 'config'];
 
-    function c3Charts130DevCtrl($scope, $state, $timeout, $resource, $http, API, Query, chartService, config) {
+    function c3Charts131DevCtrl($scope, $state, $timeout, $resource, $http, API, Query, chartService, config) {
         $scope.processing = true;
         $scope.config = config;
 
@@ -22,7 +22,7 @@
             }
         }
         $scope.config.dataMode = $scope.config.dataMode || 'json';
-        // View options (added in 1.3.0+ — pre-existing configs default to the
+        // View options (added in 1.3.0+ -- pre-existing configs default to the
         // legacy "always show, chart only" behavior).
         if ($scope.config.hideIfEmpty === undefined) $scope.config.hideIfEmpty = false;
         $scope.config.viewOption = $scope.config.viewOption || 'chart';
@@ -42,7 +42,7 @@
         $scope.currentRecordId = $state.params.id;
 
         // Viewer chart-type switcher state. activeChartType is initialized
-        // from the saved config and held in $scope only — never written back,
+        // from the saved config and held in $scope only -- never written back,
         // so each viewer's session-local choice doesn't change the saved
         // default for everyone else.
         $scope.activeChartType = $scope.config.chartType;
@@ -69,7 +69,7 @@
             $scope.processing = true;
             var gen = ++loadGen;
 
-            // Connector dispatch — registry knows the engine, defaults, and
+            // Connector dispatch -- registry knows the engine, defaults, and
             // demoFixture for each chart type. A missing registration falls
             // through to the legacy c3 path (covers older saved configs that
             // were created before the registry existed).
@@ -196,7 +196,7 @@
 
         function loadAggregateChart() {
             // Scope only when explicitly requested AND we're on a view panel
-            // with a current record — otherwise SOAR gets a non-existent
+            // with a current record -- otherwise SOAR gets a non-existent
             // filter or an empty uuid list.
             var useScope = $scope.config.scopeToCurrentRecord && $scope.isViewPanelPage && $scope.currentRecordId;
             var scopeModule = useScope ? $scope.currentModule : null;
@@ -253,7 +253,7 @@
         function renderChart() {
             // viewOption=table hides the chart container entirely; calling
             // the renderer against a missing div throws and would flip
-            // $scope.noData. Skip rendering — table view doesn't need it.
+            // $scope.noData. Skip rendering -- table view doesn't need it.
             if (!$scope.showChartPane) {
                 $timeout(function() { $scope.processing = false; }, 0, false);
                 return;

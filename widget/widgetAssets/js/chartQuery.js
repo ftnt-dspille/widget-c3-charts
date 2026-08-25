@@ -49,7 +49,7 @@
    *   - bare-relation picklist filters get `type:"object"` so SOAR doesn't
    *     silently mismatch on the related-attribute join.
    */
-  function buildAggregationQuery(config, currentModule, currentRecordId) {
+  function buildAggregationQuery(config, currentModule, currentRecordId, scopeField) {
     var queryObject = deepClone(config.customFilters) || {};
 
     if (!queryObject.filters) queryObject.filters = [];
@@ -97,8 +97,22 @@
     }
 
     if (currentModule && currentRecordId) {
+      // Scope to the host record by the RELATION ATTRIBUTE, not the module
+      // type. Those two are the same string on stock modules (alerts carry an
+      // `incidents` attribute pointing at `incidents`), which is why the module
+      // type worked for so long -- but a module whose attribute is named
+      // differently from its target's type (ZTPF: attribute `ztpfRunGroups`
+      // -> type `ztpf_run_groups`) makes SOAR reject the whole query with
+      // "Field:<type> does not exist in module definition". chartService
+      // resolves the real attribute name from metadata and passes it here;
+      // the module type stays the fallback for callers that don't.
+      //
+      // The operator MUST be `in`. A relation filter with `eq` is accepted and
+      // then SILENTLY IGNORED -- the aggregate comes back scoped to nothing,
+      // i.e. the entire module, while the footer still claims the chart is
+      // limited to related records. Live-verified against 8.0.0.
       queryObject.filters.push({
-        field: currentModule + ".uuid",
+        field: (scopeField || currentModule) + ".uuid",
         operator: "in",
         value: [currentRecordId],
       });

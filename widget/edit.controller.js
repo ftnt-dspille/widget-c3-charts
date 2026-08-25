@@ -6,14 +6,14 @@
 (function () {
     angular
         .module('cybersponse')
-        .controller('editC3Charts130DevCtrl', editC3Charts130DevCtrl);
+        .controller('editC3Charts131DevCtrl', editC3Charts131DevCtrl);
 
-    editC3Charts130DevCtrl.$inject = ['$scope', '$state', '$uibModalInstance', 'config', 'appModulesService', 'modelMetadatasService', 'Entity', 'SORT_ORDER', 'CommonUtils', '$timeout', '$q', 'picklistsService'];
+    editC3Charts131DevCtrl.$inject = ['$scope', '$state', '$uibModalInstance', 'config', 'appModulesService', 'modelMetadatasService', 'Entity', 'SORT_ORDER', 'CommonUtils', '$timeout', '$q', 'picklistsService'];
 
-    function editC3Charts130DevCtrl($scope, $state, $uibModalInstance, config, appModulesService, modelMetadatasService, Entity, SORT_ORDER, CommonUtils, $timeout, $q, picklistsService) {
+    function editC3Charts131DevCtrl($scope, $state, $uibModalInstance, config, appModulesService, modelMetadatasService, Entity, SORT_ORDER, CommonUtils, $timeout, $q, picklistsService) {
         // Edit-side equivalents of the chartService helpers. Inlined so the
         // edit modal has no runtime dependency on widgetAssets/js/chartService.js
-        // — that file isn't script-tagged and would otherwise fail injection.
+        // -- that file isn't script-tagged and would otherwise fail injection.
         var CHART_TYPE_CLASSES = {
             categorical: ['pie', 'donut', 'bar', 'horizontal-bar'],
             timeseries:  ['line', 'area', 'spline'],
@@ -60,8 +60,8 @@
         $scope.config.customFilters = $scope.config.customFilters || {'limit': 1000, 'sort': ['ASC']};
         // A saved config can carry a customFilters object that's missing keys
         // (e.g. only {limit, filters} from a session that never set a sort).
-        // Backfill defensively so the sort.length check below — and the cs-
-        // conditional bindings later — don't crash on undefined.
+        // Backfill defensively so the sort.length check below -- and the cs-
+        // conditional bindings later -- don't crash on undefined.
         if (!Array.isArray($scope.config.customFilters.sort)) $scope.config.customFilters.sort = ['ASC'];
         if (!Array.isArray($scope.config.customFilters.filters)) $scope.config.customFilters.filters = [];
 
@@ -111,7 +111,7 @@
         $scope.currentModule = $state.params && $state.params.module;
         $scope.currentRecordId = $state.params && $state.params.id;
 
-        // Default the related-record scope on for view-panel users — that's
+        // Default the related-record scope on for view-panel users -- that's
         // the original behavior most existing dashboards rely on.
         if ($scope.isViewPanelPage && $scope.config.dataMode === 'aggregate' &&
             $scope.config.scopeToCurrentRecord === false &&
@@ -120,7 +120,7 @@
         }
 
         // On list views there's no current record, but there IS a current
-        // module — defaulting both relatedModule and customResource to it
+        // module -- defaulting both relatedModule and customResource to it
         // saves the user a click in the common case (charting the same
         // module that's being listed). Only applies to fresh widgets.
         if ($scope.isListViewPage && $scope.currentModule) {
@@ -150,7 +150,7 @@
             ];
         }
 
-        // Watch the chart-type picker — when it changes, apply the new
+        // Watch the chart-type picker -- when it changes, apply the new
         // connector's default config (e.g. gauge defaults groupByField to
         // ackSlaStatus). User-set fields take precedence; defaults only
         // fill blanks.
@@ -165,11 +165,11 @@
             });
             // d3 connectors without a live loader fall back to demo mode
             // automatically (handled in view.controller). For d3 connectors
-            // *with* a loader, leave demoMode as the user's choice — default
+            // *with* a loader, leave demoMode as the user's choice -- default
             // false so they see real data when they pick the chart type.
         });
 
-        // Helpers for the edit template — show/hide form sections based on
+        // Helpers for the edit template -- show/hide form sections based on
         // what the active connector says it needs. Fall back to "show
         // everything" for unregistered chart types.
         $scope.connectorNeeds = function (field) {
@@ -278,7 +278,7 @@
                 // Skip if values are already picklist-item objects.
                 if (f.value.every(function(v) { return v && typeof v === 'object'; })) return;
                 // Field instances expose the picklist source at
-                // `field.query.filters[0].value` — Field ctor lifts
+                // `field.query.filters[0].value` -- Field ctor lifts
                 // `dataSource.query` onto a Query instance. Fall back to the
                 // raw dataSource shape just in case.
                 var q = fieldMeta.query
@@ -328,7 +328,7 @@
             }
             $scope.refreshFilteredExamples();
         }, function(_err) {
-            // appModulesService.load() rejected — terminate the chain so it
+            // appModulesService.load() rejected -- terminate the chain so it
             // doesn't surface as AngularJS "Possibly unhandled rejection".
             $scope.modules = [];
             $scope.moduleFields = {};
@@ -337,7 +337,7 @@
         });
 
         // ---- Computed views ------------------------------------------------
-        // The "module to chart" picker — show all modules on dashboards;
+        // The "module to chart" picker -- show all modules on dashboards;
         // on view panels, prefer the related-module list when scoping is on
         // (so the user picks something the cross-module filter can resolve).
         $scope.aggregateModuleOptions = function() {
@@ -464,7 +464,7 @@
                     // SOAR's attribute metadata has type:"string" + formType:"richtext"
                     // for description-style fields. The Field constructor's
                     // copy of these into the harness's fields map varies, so
-                    // check both — and rewrite both — to the plain text shape
+                    // check both -- and rewrite both -- to the plain text shape
                     // before cs-conditional sees them.
                     var isRich = f.type === 'richtext' || f.type === 'html'
                         || f.formType === 'richtext' || f.formType === 'html';
@@ -473,7 +473,7 @@
                     } else if (isRich) {
                         // Filter-row value cells shouldn't mount the heavy
                         // toastui markdown / tinymce editors for these field
-                        // types — SOAR itself renders a plain text input in
+                        // types -- SOAR itself renders a plain text input in
                         // that context. Coerce here so cs-conditional picks
                         // the input.html template.
                         f.type = 'text';

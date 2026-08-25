@@ -3,13 +3,13 @@
 // with: pnpm test -- --selectProjects c3charts -t "probe"
 //
 // Filename starts with `_` so it's easy to spot as a scratch test; it still
-// runs as part of the integration suite. Edit freely — this file exists to
+// runs as part of the integration suite. Edit freely -- this file exists to
 // answer one-off "what does the live API return for X?" questions without
 // having to re-derive the soarClient + module wiring each time.
 const { describeIfConfigured, api } = require("../lib/soarClient");
 describeIfConfigured("probe", () => {
   test("SOC chart-ideation probes", async () => {
-    // Helper — POST an aggregation and dump the rows trimmed to top 10.
+    // Helper -- POST an aggregation and dump the rows trimmed to top 10.
     async function agg(mod, body, label) {
       const r = await api({ method: "POST", path: `/api/query/${mod}?$limit=200`, body });
       const rows = (r.json && r.json["hydra:member"]) || [];
@@ -17,7 +17,7 @@ describeIfConfigured("probe", () => {
       console.log(JSON.stringify(rows.slice(0, 8), null, 2));
     }
 
-    // 1. SLA status distribution — useful for an SLA breach widget.
+    // 1. SLA status distribution -- useful for an SLA breach widget.
     await agg("alerts", {
       logic: "AND", filters: [],
       aggregates: [
@@ -26,7 +26,7 @@ describeIfConfigured("probe", () => {
       ],
     }, "ack-sla");
 
-    // 2. Time series — alerts created per day, last 30d.
+    // 2. Time series -- alerts created per day, last 30d.
     const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
     await agg("alerts", {
       logic: "AND",
@@ -37,7 +37,7 @@ describeIfConfigured("probe", () => {
       ],
     }, "alerts-per-day-30d");
 
-    // 3. Mean time to ack/resolve by severity — durations in seconds (or ms).
+    // 3. Mean time to ack/resolve by severity -- durations in seconds (or ms).
     await agg("alerts", {
       logic: "AND",
       filters: [{ field: "ackDate", operator: "isnull", value: false }],
@@ -57,7 +57,7 @@ describeIfConfigured("probe", () => {
       ],
     }, "by-source");
 
-    // 5. Open vs closed by week — pivot for stacked-bar.
+    // 5. Open vs closed by week -- pivot for stacked-bar.
     await agg("alerts", {
       logic: "AND",
       filters: [{ field: "createDate", operator: "gte", type: "primitive", value: since }],
@@ -68,7 +68,7 @@ describeIfConfigured("probe", () => {
       ],
     }, "open-vs-closed-by-week");
 
-    // 6. Incidents by phase — funnel data.
+    // 6. Incidents by phase -- funnel data.
     await agg("incidents", {
       logic: "AND", filters: [],
       aggregates: [
@@ -77,7 +77,7 @@ describeIfConfigured("probe", () => {
       ],
     }, "incidents-by-phase");
 
-    // 7. Indicators by reputation × type — heatmap candidate.
+    // 7. Indicators by reputation × type -- heatmap candidate.
     await agg("indicators", {
       logic: "AND", filters: [],
       aggregates: [
@@ -110,7 +110,7 @@ describeIfConfigured("probe", () => {
       console.log(`\n[${p.alias}] status=${r.status}`);
       console.log(JSON.stringify(((r.json && r.json["hydra:member"]) || []).slice(0, 12), null, 2));
     }
-    // Also probe mitre_techniques module — we can groupby mitre_techniques.tactics on alerts
+    // Also probe mitre_techniques module -- we can groupby mitre_techniques.tactics on alerts
     // if SOAR resolves the dotted path correctly.
     const r2 = await api({
       method: "POST",
@@ -144,7 +144,7 @@ describeIfConfigured("probe", () => {
   });
 
   test("mitre_techniques aggregation paths", async () => {
-    // Path A: aggregate ON mitre_techniques module — count alerts per technique
+    // Path A: aggregate ON mitre_techniques module -- count alerts per technique
     const a = await api({
       method: "POST",
       path: `/api/query/mitre_techniques?$limit=200`,
@@ -160,7 +160,7 @@ describeIfConfigured("probe", () => {
     console.log(`[A: techniques w/ tactics, count alerts] status=${a.status}`);
     console.log(JSON.stringify(((a.json && a.json["hydra:member"]) || []).slice(0, 8), null, 2));
 
-    // Path B: simpler — count alerts per technique without joining tactic
+    // Path B: simpler -- count alerts per technique without joining tactic
     const b = await api({
       method: "POST",
       path: `/api/query/mitre_techniques?$limit=200`,
@@ -199,7 +199,7 @@ describeIfConfigured("probe", () => {
     const sample2 = (r2.json && r2.json["hydra:member"] && r2.json["hydra:member"][0]) || {};
     console.log(`$select=createDate returned ${Object.keys(sample2).length} keys per record`);
 
-    // Q3: aggregating `count(alerts)` on mitre_techniques — can we add a
+    // Q3: aggregating `count(alerts)` on mitre_techniques -- can we add a
     // filter on alerts.severity to narrow what's counted? Try the
     // dotted-path filter (works for groupby in the operator-coverage tests).
     const r3 = await api({
@@ -219,7 +219,7 @@ describeIfConfigured("probe", () => {
     console.log(`mitre_techniques + alerts.severity=Critical filter status=${r3.status} rows=${(r3.json && r3.json["hydra:member"] || []).length}`);
     if (r3.status >= 400) console.log("err:", (r3.text || "").slice(0, 300));
 
-    // Q4: alternative — keep the chart filter, but pivot the query onto
+    // Q4: alternative -- keep the chart filter, but pivot the query onto
     // alerts and groupby mitre_techniques.name (m2m groupby).
     const r4 = await api({
       method: "POST",

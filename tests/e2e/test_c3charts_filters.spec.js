@@ -117,7 +117,7 @@ test.describe("c3charts widget - filter rendering", () => {
     const resp = await page.request.get("http://localhost:4401/_fsr/widgets");
     const { widgets } = await resp.json();
     const c3charts = widgets.find((w) => w.name === "c3Charts");
-    c3chartsWidgetId = c3charts?.id || "c3Charts-1.3.0";
+    c3chartsWidgetId = c3charts?.id || "c3Charts-1.3.1";
 
     await setupC3ChartsPage(page, context);
     await selectC3Charts(page);

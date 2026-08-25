@@ -3,7 +3,7 @@
 // Logical-consistency tests for the c3charts payload builder.
 //
 // Strategy:
-//   1) Discovery — POST a no-filter aggregation to learn the ground-truth
+//   1) Discovery -- POST a no-filter aggregation to learn the ground-truth
 //      shape of the data: total record count and per-severity counts.
 //   2) For each filter operator, build a config that the widget would save,
 //      run it through the SAME `buildAggregationQuery` the browser uses
@@ -60,7 +60,7 @@ describeIfConfigured("c3charts payload builder × SOAR operator coverage", () =>
   jest.setTimeout(120000);
 
   let total = 0;
-  let totalWithDate = 0; // records with createDate IS NOT NULL — gte/lte exclude NULLs
+  let totalWithDate = 0; // records with createDate IS NOT NULL -- gte/lte exclude NULLs
   let severityCounts = {}; // { High: 12, Medium: 7, ... }
   let dateBounds = null; // { min, max, midpoint }
 
@@ -83,7 +83,7 @@ describeIfConfigured("c3charts payload builder × SOAR operator coverage", () =>
       );
     }
 
-    // min/max of createDate. Two passes — SOAR doesn't allow two operators on
+    // min/max of createDate. Two passes -- SOAR doesn't allow two operators on
     // the same field in one aggregates list. Using __selectFields would be
     // an alternative; pair of min+max calls keeps the response shape simple.
     async function dateAgg(operator) {
@@ -195,7 +195,7 @@ describeIfConfigured("c3charts payload builder × SOAR operator coverage", () =>
 
     test("gte(min) AND lte(max) returns ~all records; empty range returns 0", async () => {
       if (!dateBounds) return;
-      // SOAR doesn't document a `between` operator — use a gte + lte pair.
+      // SOAR doesn't document a `between` operator -- use a gte + lte pair.
       // See FortiSOAR_Query_Aggregation_and_Filter_Options.md §2.
       // Note: AND-on-same-field can drop a single record vs running the two
       // halves separately (observed: 1009 with gt+lte split, 1008 with
@@ -230,10 +230,10 @@ describeIfConfigured("c3charts payload builder × SOAR operator coverage", () =>
 
   // ---------- String + null operators ------------------------------------
   // Canonical operator names from FortiSOAR_Query_Aggregation_and_Filter_Options.md §3:
-  //   like        — SQL wildcards %, _ — value is lowercased — non-JSON fields
-  //   notlike     — same shape, inverted
-  //   isnull      — boolean: true→IS NULL, false→IS NOT NULL
-  //   contains    — JSON containment, intended for object/json fields (NOT plain text)
+  //   like        -- SQL wildcards %, _ -- value is lowercased -- non-JSON fields
+  //   notlike     -- same shape, inverted
+  //   isnull      -- boolean: true→IS NULL, false→IS NOT NULL
+  //   contains    -- JSON containment, intended for object/json fields (NOT plain text)
   //
   // SOAR has no `startswith`/`endswith` operator; users compose those via
   // `like` with leading/trailing `%`. We assert that explicitly so anyone
@@ -289,7 +289,7 @@ describeIfConfigured("c3charts payload builder × SOAR operator coverage", () =>
     });
 
     test("startswith / endswith are spelled `like` with anchored %", async () => {
-      // Documenting the absence of dedicated operators — these calls would
+      // Documenting the absence of dedicated operators -- these calls would
       // be silently dropped or 400 if used. The right pattern is
       // `like 'needle%'` for prefix and `like '%needle'` for suffix.
       if (!probeNeedle) return;

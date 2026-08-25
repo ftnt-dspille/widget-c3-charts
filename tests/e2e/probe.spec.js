@@ -1,5 +1,5 @@
 "use strict";
-// One-shot probe of the c3charts edit modal — opens the widget, opens the
+// One-shot probe of the c3charts edit modal -- opens the widget, opens the
 // edit dialog, lets it settle, and asserts the harness captured zero
 // meaningful errors. The full diagnostic dump (with $q creation-site
 // stacks for any rejection) is written to test-results/ for forensic use.

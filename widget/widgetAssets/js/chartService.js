@@ -62,7 +62,7 @@
         }
 
         /**
-         * Modules linked to currentModule — both forward (an attribute on
+         * Modules linked to currentModule -- both forward (an attribute on
          * currentModule points at module X) and reverse (an attribute on
          * module X points at currentModule). Resolves to the {type, name}
          * shape the dropdown expects.
@@ -116,8 +116,31 @@
             // tag in view.html guarantees window.c3chartsChartQuery is loaded
             // before this service is instantiated.
             return window.c3chartsChartQuery.buildAggregationQuery(
-                config, currentModule, currentRecordId
+                config, currentModule, currentRecordId,
+                relationAttributeName(config.relatedModule, currentModule)
             );
+        }
+
+        /**
+         * Name of the attribute on `module` that points at `targetModule`.
+         *
+         * The scope filter has to name this attribute, not the target's module
+         * type. They coincide on stock modules, so the difference stayed
+         * invisible until a module named its relation differently from the
+         * type it points at -- SOAR then rejects the query outright with
+         * "Field:<type> does not exist in module definition". Returns null when
+         * metadata can't answer, and the caller falls back to the module type.
+         */
+        function relationAttributeName(module, targetModule) {
+            if (!module || !targetModule) return null;
+            if (!modelMetadatasService ||
+                typeof modelMetadatasService.getMetadataByModuleType !== 'function') return null;
+            var meta = modelMetadatasService.getMetadataByModuleType(module);
+            if (!meta) return null;
+            var hit = (meta.attributes || []).filter(function(a) {
+                return attrTargetModule(a) === targetModule && a.name;
+            })[0];
+            return hit ? hit.name : null;
         }
 
         /**
@@ -130,10 +153,10 @@
         function formatChartData(aggregatedData, config, overrideType) {
             var renderType = overrideType || config.chartType || 'pie';
 
-            // ---- Gauge: single 0–100 percentage value ---------------------
+            // ---- Gauge: single 0-100 percentage value ---------------------
             // Numerator = sum of counts whose groupValue matches
             // config.gaugeNumeratorValue. Denominator = total. A gauge is
-            // designed to answer "what % of records are in state X" — most
+            // designed to answer "what % of records are in state X" -- most
             // common SOC use being SLA met %.
             if (renderType === 'gauge') {
                 return formatGauge(aggregatedData, config);
@@ -147,7 +170,7 @@
                 aggregatedData.some(function (r) { return r && r.seriesValue != null; });
 
             // c3's data.type doesn't accept 'horizontal-bar' or our 'stacked-*'
-            // synonyms — those are bar/area with axis.rotated and data.groups.
+            // synonyms -- those are bar/area with axis.rotated and data.groups.
             var c3Type = renderType;
             if (renderType === 'horizontal-bar') c3Type = 'bar';
             else if (renderType === 'stacked-bar') c3Type = 'bar';

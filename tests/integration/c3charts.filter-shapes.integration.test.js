@@ -62,7 +62,7 @@ describeIfConfigured("c3charts filter-shape discovery", () => {
       }
     }
     if (!currentRecordId) {
-      throw new Error(`no ${RELATED_MODULE} record links to a ${CURRENT_MODULE} record — pick a different C3_TEST_RELATED`);
+      throw new Error(`no ${RELATED_MODULE} record links to a ${CURRENT_MODULE} record -- pick a different C3_TEST_RELATED`);
     }
 
     // Baseline: total records on the related module (no filter). Lets us
@@ -114,10 +114,10 @@ describeIfConfigured("c3charts filter-shape discovery", () => {
     console.table(rows);
 
     // We need at least one shape that genuinely filters (count < baseline).
-    // The `filter` verdict — not `ignored` — proves the link works.
+    // The `filter` verdict -- not `ignored` -- proves the link works.
     const filtering = rows.filter((r) => r.verdict === "filter");
     if (filtering.length === 0) {
-      console.error("[filter-shapes] NO shape narrowed the result set — every accepted shape returned the baseline (likely silently ignored).");
+      console.error("[filter-shapes] NO shape narrowed the result set -- every accepted shape returned the baseline (likely silently ignored).");
     }
     expect(filtering.length).toBeGreaterThan(0);
   });

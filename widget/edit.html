@@ -2,11 +2,11 @@
   MIT License
   Copyright (c) 2025 Fortinet Inc
   Copyright end -->
-<form data-ng-submit="save()" class="noMargin" name="editWidgetForm" data-ng-class="{'state-wait': processing }"
+<form data-ng-submit="save()" data-testid="c3-edit-form" class="noMargin" name="editWidgetForm" data-ng-class="{'state-wait': processing }"
       novalidate>
     <div class="modal-header">
         <h3 class="modal-title col-md-9">Edit Chart</h3>
-        <button type="button" class="close" data-ng-click="cancel()" data-dismiss="modal" aria-label="Close"
+        <button type="button" class="close" data-testid="c3-edit-close" data-ng-click="cancel()" data-dismiss="modal" aria-label="Close"
                 id="close-edit-widget-form-btn">
             <div aria-hidden="true" class="version-button">+</div>
         </button>
@@ -16,10 +16,10 @@
         <!-- Tabs: Configure | Examples (Examples only when catalog has anything) -->
         <ul class="nav nav-tabs margin-bottom-md" data-ng-if="allExamples.length > 0">
             <li role="presentation" data-ng-class="{ active: activeTab === 'configure' }">
-                <a href="" data-ng-click="setTab('configure')">Configure</a>
+                <a href="" data-testid="c3-tab-configure" data-ng-click="setTab('configure')">Configure</a>
             </li>
             <li role="presentation" data-ng-class="{ active: activeTab === 'examples' }">
-                <a href="" data-ng-click="setTab('examples')">
+                <a href="" data-testid="c3-tab-examples" data-ng-click="setTab('examples')">
                     Examples
                     <span class="badge" data-ng-if="filteredExamples.length">{{ filteredExamples.length }}</span>
                 </a>
@@ -37,6 +37,7 @@
             </p>
             <div data-ng-if="filteredExamples.length > 0" style="display: flex; flex-direction: column; gap: 8px;">
                 <a href="" data-ng-repeat="ex in filteredExamples"
+                   data-testid="c3-example"
                    data-ng-click="applyExample(ex)"
                    style="display: block; padding: 12px 14px; border: 1px solid rgba(255,255,255,0.1);
                           border-radius: 4px; background: rgba(255,255,255,0.03);
@@ -173,7 +174,7 @@
                            data-ng-change="onScopeToggle()">
                     &nbsp;Only include records related to the current record
                 </label>
-                <span data-uib-tooltip="When on, the chart only counts records of the picked module that are linked to the record being viewed (the original 'related-module' behavior). When off, the chart aggregates across all records of the picked module — the same as on a dashboard."
+                <span data-uib-tooltip="When on, the chart only counts records of the picked module that are linked to the record being viewed (the original 'related-module' behavior). When off, the chart aggregates across all records of the picked module -- the same as on a dashboard."
                       data-tooltip-append-to-body="true">
                     <i class="icon icon-information font-Size-13"></i>
                 </span>
@@ -220,7 +221,7 @@
             <div class="form-group" data-ng-if="config.relatedModule && connectorNeeds('groupByField')"
                  data-ng-class="{ 'has-error': editWidgetForm.groupByField.$invalid && editWidgetForm.groupByField.$touched }">
                 <label for="groupByField" class="control-label">Group By Field<span class="text-danger">*</span></label>
-                <span data-uib-tooltip="Field to group records by — picklists and booleans give the cleanest charts. Each unique value becomes one slice/bar."
+                <span data-uib-tooltip="Field to group records by -- picklists and booleans give the cleanest charts. Each unique value becomes one slice/bar."
                       data-tooltip-append-to-body="true">
                     <i class="icon icon-information font-Size-13"></i>
                 </span>
@@ -237,7 +238,7 @@
             <div class="form-group"
                  data-ng-if="config.relatedModule && connectorNeeds('secondaryGroupByField')">
                 <label for="secondaryGroupByField" class="control-label">Stack Series By</label>
-                <span data-uib-tooltip="Adds a second dimension — each X-axis bar gets stacked segments per value of this field. E.g. Severity (X) × Status (stack)."
+                <span data-uib-tooltip="Adds a second dimension -- each X-axis bar gets stacked segments per value of this field. E.g. Severity (X) × Status (stack)."
                       data-tooltip-append-to-body="true">
                     <i class="icon icon-information font-Size-13"></i>
                 </span>
@@ -318,13 +319,13 @@
                 <label class="control-label small">Allowed alternates:</label>
                 <div>
                     <label class="checkbox-inline" data-ng-repeat="t in compatibleTypes()">
-                        <input type="checkbox" data-ng-checked="isAllowedType(t)"
+                        <input type="checkbox" data-testid="c3-allowed-type" data-ng-checked="isAllowedType(t)"
                                data-ng-click="toggleAllowedType(t)">
                         &nbsp;{{ t }}
                     </label>
                 </div>
                 <p class="help-block">
-                    Only types compatible with <strong>{{ config.chartType }}</strong> can be selected — they share the same data columns so no re-query is needed.
+                    Only types compatible with <strong>{{ config.chartType }}</strong> can be selected -- they share the same data columns so no re-query is needed.
                 </p>
             </div>
         </div>
@@ -380,13 +381,13 @@
         <button id="edit-widget-save" type="submit" class="btn btn-sm btn-primary"><i
                 class="icon icon-check margin-right-sm"></i>Save
         </button>
-        <button id="edit-widget-cancel" type="button" class="btn btn-sm btn-default" data-ng-click="cancel()"><i
+        <button id="edit-widget-cancel" data-testid="c3-edit-cancel" type="button" class="btn btn-sm btn-default" data-ng-click="cancel()"><i
                 class="icon icon-close margin-right-sm"></i>Close
         </button>
     </div>
 </form>
-<script src="c3Charts-1.3.0/widgetAssets/js/exampleCatalog.js"></script>
-<!-- Connector registry — chartType dropdown is populated from window.c3chartsConnectors -->
-<script src="c3Charts-1.3.0/widgetAssets/js/connectors/index.js"></script>
-<script src="c3Charts-1.3.0/widgetAssets/js/connectors/c3Connectors.js"></script>
-<script src="c3Charts-1.3.0/widgetAssets/js/connectors/d3Connectors.js"></script>
+<script src="c3Charts-1.3.1/widgetAssets/js/exampleCatalog.js"></script>
+<!-- Connector registry -- chartType dropdown is populated from window.c3chartsConnectors -->
+<script src="c3Charts-1.3.1/widgetAssets/js/connectors/index.js"></script>
+<script src="c3Charts-1.3.1/widgetAssets/js/connectors/c3Connectors.js"></script>
+<script src="c3Charts-1.3.1/widgetAssets/js/connectors/d3Connectors.js"></script>

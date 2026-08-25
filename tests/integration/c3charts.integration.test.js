@@ -88,7 +88,7 @@ describeIfConfigured("c3charts SOAR integration", () => {
   });
 
   test("getRelatedModules returns at least one linked module", () => {
-    // Diagnostic — prints what was found so a failing run is debuggable.
+    // Diagnostic -- prints what was found so a failing run is debuggable.
     console.log(`[c3charts.integration] related to ${CURRENT_MODULE}:`, relatedTypes);
     expect(relatedTypes.length).toBeGreaterThan(0);
   });
@@ -103,7 +103,7 @@ describeIfConfigured("c3charts SOAR integration", () => {
     expect(res.status).toBeLessThan(300);
     const items = (res.json && res.json["hydra:member"]) || [];
     if (items.length === 0) {
-      console.warn(`[c3charts.integration] ${CURRENT_MODULE} has no records — related-record aggregation cannot run`);
+      console.warn(`[c3charts.integration] ${CURRENT_MODULE} has no records -- related-record aggregation cannot run`);
     } else {
       expect(items[0]["@id"]).toMatch(/^\/api\/3\//);
     }
@@ -125,13 +125,13 @@ describeIfConfigured("c3charts SOAR integration", () => {
     expect(currentRecordId).toBeTruthy();
 
     // Run the query against EVERY related module that has a groupable
-    // attribute. Each must succeed — a single 4xx on any related module is
+    // attribute. Each must succeed -- a single 4xx on any related module is
     // a real bug in our query shape, not a quirky module to skip past.
     const failures = [];
     let successes = 0;
     for (const relType of relatedTypes) {
       const related = modules.find((m) => m.type === relType);
-      // Only test with `string` attrs — picklists require `.itemValue`
+      // Only test with `string` attrs -- picklists require `.itemValue`
       // suffix (handled by chartService's picklist branch, exercised
       // separately) and would conflate two failure modes here.
       const groupable = (related.attributes || []).find((a) => a.name && a.type === "string");

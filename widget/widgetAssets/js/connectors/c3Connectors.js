@@ -9,12 +9,12 @@
  * mode behave correctly per chart type.
  *
  * Adding a new c3 type usually means dropping one entry into
- * `c3Definitions` below — no new render code.
+ * `c3Definitions` below -- no new render code.
  */
 (function (root) {
   // Some hosts (e.g. the dev harness's alphabetical asset loader) evaluate
   // this file BEFORE index.js installs the registry. Install one
-  // synchronously here if missing — index.js's IIFE skips installation
+  // synchronously here if missing -- index.js's IIFE skips installation
   // when the registry already exists, so this is the same registry.
   if (!root.c3chartsConnectors) {
     var _r = []; var _byId = {};

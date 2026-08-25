@@ -6,11 +6,11 @@
 // filter shape, or operator name drifts away from what the live API accepts.
 //
 // Iterates ALL examples in one pass and asserts `failures === []` so a
-// single accidental 2xx can't mask a broken sibling — see the
+// single accidental 2xx can't mask a broken sibling -- see the
 // `feedback_integration_test_strict` memory for why.
 //
 // Examples targeting modules without records (or with renamed picklist
-// values) still pass HTTP-wise — empty hydra:member is a successful
+// values) still pass HTTP-wise -- empty hydra:member is a successful
 // 2xx, not a failure. We're validating payload acceptance, not data
 // presence.
 
@@ -43,14 +43,14 @@ describeIfConfigured("c3charts example catalog × SOAR", () => {
     const results = [];
     for (const ex of examples) {
       if (!ex || !ex.config || ex.config.dataMode !== "aggregate") {
-        // Static-mode examples would need a target record — skip with a
+        // Static-mode examples would need a target record -- skip with a
         // note rather than failing. None ship today.
         results.push({ id: ex.id, skipped: true, reason: `dataMode=${ex.config && ex.config.dataMode}` });
         continue;
       }
       // Demo-mode examples (mostly d3 connectors that ship with bundled
       // synthetic data) deliberately don't hit SOAR. Skip the request
-      // test — the unit suite still validates their shape.
+      // test -- the unit suite still validates their shape.
       if (ex.config.demoMode === true) {
         results.push({ id: ex.id, skipped: true, reason: "demoMode" });
         continue;
@@ -62,7 +62,7 @@ describeIfConfigured("c3charts example catalog × SOAR", () => {
       // test catches loader regressions too.
       let body, requestModule;
       if (ex.config.chartType === 'mitre-heatmap') {
-        // Mirrors loadMitreData in connectors/d3Connectors.js — pivots
+        // Mirrors loadMitreData in connectors/d3Connectors.js -- pivots
         // onto the alerts module and groups by m2m mitre_techniques.name.
         requestModule = ex.config.relatedModule || 'alerts';
         body = {
@@ -128,7 +128,7 @@ describeIfConfigured("c3charts example catalog × SOAR", () => {
   });
 
   test("every example resolves to a relatedModule that exists on this SOAR", async () => {
-    // Use model_metadatas with a generous $limit — /api/3/modules paginates
+    // Use model_metadatas with a generous $limit -- /api/3/modules paginates
     // at 100 and many installs go past that alphabetically. See the
     // existing soar_metadata_shape memory for endpoint shape.
     const examples = loadExamples();

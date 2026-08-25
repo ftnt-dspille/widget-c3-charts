@@ -1,6 +1,6 @@
 "use strict";
 
-// Pure-JS unit tests for the c3charts widget — no SOAR, no angular bootstrap.
+// Pure-JS unit tests for the c3charts widget -- no SOAR, no angular bootstrap.
 // We load the widget source files, capture their angular registrations via a
 // minimal shim, and test the service factory directly. This keeps the tests
 // fast and CI-friendly while still exercising the actual production code
@@ -37,9 +37,9 @@ function makeAngularShim() {
     return { angular, factories };
 }
 
-function loadWidgetService() {
+function loadWidgetService(modelMetadatas) {
     // chartService.buildAggregationQuery now delegates to the standalone
-    // chartQuery.js module via window.c3chartsChartQuery — load that into
+    // chartQuery.js module via window.c3chartsChartQuery -- load that into
     // the same vm context first so the delegation resolves. (chartQuery.js
     // is a UMD that attaches to `self`/`this` in the browser; we map that
     // to a fresh `window` global here.)
@@ -68,7 +68,7 @@ function loadWidgetService() {
         /* Query */ function () {},
         /* Entity */ function () {},
         /* appModulesService */ {},
-        /* modelMetadatasService */ {}
+        /* modelMetadatasService */ modelMetadatas || {}
     ];
     return factories.chartService.apply(null, stubDeps);
 }
@@ -84,7 +84,7 @@ function loadConnectorRegistry() {
         d3: { max: () => 1, scaleSequential: () => () => '#000', interpolateOrRd: () => '#000', interpolateGreens: () => '#000', select: () => ({ append: () => ({ attr: () => ({}), }) }) },
     };
     // The connector files reference `root.c3chartsConnectors` and
-    // `root.c3` — stash those on `self` so the IIFE wrappers find them.
+    // `root.c3` -- stash those on `self` so the IIFE wrappers find them.
     Object.assign(root, { c3: ctx.c3, d3: ctx.d3 });
     vm.createContext(ctx);
     vm.runInContext(
@@ -95,7 +95,7 @@ function loadConnectorRegistry() {
         fs.readFileSync(path.join(WIDGET_DIR, "widgetAssets", "js", "connectors", "c3Connectors.js"), "utf8"),
         ctx
     );
-    // d3Connectors.js calls into d3 at module top-level (var d3 = root.d3) —
+    // d3Connectors.js calls into d3 at module top-level (var d3 = root.d3) --
     // safe because we stubbed it. Loading it only registers; rendering would
     // need a richer d3 stub which we skip for these tests.
     vm.runInContext(
@@ -129,6 +129,46 @@ describe("chartService.buildAggregationQuery", () => {
         expect(q.logic).toBe("AND");
         const scopeFilter = q.filters.find((f) => f.field === "alerts.uuid");
         expect(scopeFilter).toEqual({ field: "alerts.uuid", operator: "in", value: ["rec-123"] });
+    });
+
+    // A relation attribute is NOT always named after the module it points at.
+    // Stock modules make them coincide (alerts.incidents -> incidents), which
+    // hid this for a long time; ZTPF does not (ztpfRunGroups -> ztpf_run_groups)
+    // and SOAR rejects the whole query with "Field:ztpf_run_groups does not
+    // exist in module definition". Live-verified against 8.0.0: with the
+    // attribute name and operator `in`, a 1-device run group aggregates to
+    // exactly 1 device; with `eq` the filter is silently ignored and the whole
+    // module comes back.
+    test("scoped: names the RELATION ATTRIBUTE, not the target module type", () => {
+        const svc = loadWidgetService({
+            getMetadataByModuleType(type) {
+                if (type !== "ztpf_devices") return null;
+                return { attributes: [
+                    { name: "name", type: "string" },
+                    { name: "status", type: "picklists" },
+                    { name: "ztpfRunGroups", type: "ztpf_run_groups" }
+                ] };
+            }
+        });
+        const q = svc.buildAggregationQuery(
+            { groupByField: "status", relatedModule: "ztpf_devices", customFilters: {} },
+            "ztpf_run_groups",
+            "80e14c9f-0000-0000-0000-000000000000"
+        );
+        const scope = q.filters.find((f) => String(f.field).indexOf(".uuid") !== -1);
+        expect(scope.field).toBe("ztpfRunGroups.uuid");
+        expect(scope.operator).toBe("in");
+        expect(q.filters.some((f) => f.field === "ztpf_run_groups.uuid")).toBe(false);
+    });
+
+    test("scoped: falls back to the module type when metadata cannot answer", () => {
+        const svc = loadWidgetService({ getMetadataByModuleType: () => null });
+        const q = svc.buildAggregationQuery(
+            { groupByField: "status", relatedModule: "ztpf_devices", customFilters: {} },
+            "alerts",
+            "rec-1"
+        );
+        expect(q.filters.find((f) => f.field === "alerts.uuid").operator).toBe("in");
     });
 
     test("unscoped: no <module>.uuid filter when scope args are absent", () => {
@@ -261,7 +301,7 @@ describe("example catalog", () => {
                 // chart types but not for d3 connectors that derive their
                 // own dimensions (mitre-heatmap, calendar-heatmap). The
                 // connector registry is the source of truth, but we don't
-                // bootstrap angular here — list the connector ids that
+                // bootstrap angular here -- list the connector ids that
                 // legitimately omit groupByField.
                 const NO_GROUPBY = ["mitre-heatmap", "calendar-heatmap"];
                 if (NO_GROUPBY.indexOf(ex.config.chartType) === -1) {
@@ -367,7 +407,7 @@ describe("connector registry", () => {
 });
 
 // ---- chartService formatter branches -------------------------------------
-describe("chartService.formatChartData — gauge", () => {
+describe("chartService.formatChartData -- gauge", () => {
     let service;
     beforeAll(() => { service = loadWidgetService(); });
 
@@ -392,7 +432,7 @@ describe("chartService.formatChartData — gauge", () => {
             { groupValue: "Open", count: 30 },
             { groupValue: "Closed", count: 70 },
         ];
-        // No gaugeNumeratorValue specified — should pick "Closed" via hint list.
+        // No gaugeNumeratorValue specified -- should pick "Closed" via hint list.
         const out = service.formatChartData(rows, { chartType: "gauge" });
         expect(out.data.columns[0][0]).toBe("Closed");
         expect(out.data.columns[0][1]).toBe(70);
@@ -409,7 +449,7 @@ describe("chartService.formatChartData — gauge", () => {
     });
 });
 
-describe("chartService.formatChartData — pivotForStacked", () => {
+describe("chartService.formatChartData -- pivotForStacked", () => {
     let service;
     beforeAll(() => { service = loadWidgetService(); });
 
@@ -468,7 +508,7 @@ describe("chartService.formatChartData — pivotForStacked", () => {
     });
 });
 
-describe("chartService.formatChartData — single-dim topN", () => {
+describe("chartService.formatChartData -- single-dim topN", () => {
     let service;
     beforeAll(() => { service = loadWidgetService(); });
 

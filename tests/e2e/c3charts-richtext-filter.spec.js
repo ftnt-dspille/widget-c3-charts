@@ -93,7 +93,7 @@ test.describe("c3charts richtext filter coercion", () => {
 
   test("stale customFilters row with object value gets sanitized", async ({ page }) => {
     // Seed localStorage with a poisoned saved config: a filter row on
-    // `description` whose value is an object — the exact shape the bug used
+    // `description` whose value is an object -- the exact shape the bug used
     // to leave behind. After the controller boots and populateFieldLists
     // sanitizes, the row's value should be a plain string (and definitely
     // not survive as the literal "[object Object]" in any input).
