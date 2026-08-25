@@ -6,11 +6,11 @@
 (function () {
     angular
         .module('cybersponse')
-        .controller('c3Charts133DevCtrl', c3Charts133DevCtrl);
+        .controller('c3Charts134DevCtrl', c3Charts134DevCtrl);
 
-    c3Charts133DevCtrl.$inject = ['$scope', '$state', '$timeout', '$resource', '$http', 'API', 'Query', 'chartService', 'config'];
+    c3Charts134DevCtrl.$inject = ['$scope', '$state', '$timeout', '$resource', '$http', 'API', 'Query', 'chartService', 'config'];
 
-    function c3Charts133DevCtrl($scope, $state, $timeout, $resource, $http, API, Query, chartService, config) {
+    function c3Charts134DevCtrl($scope, $state, $timeout, $resource, $http, API, Query, chartService, config) {
         $scope.processing = true;
         $scope.config = config;
 
@@ -36,6 +36,19 @@
             $scope.config.correlationValue =
                 'h' + Math.random().toString(36).slice(2, 10);
         }
+        // The bind target must be unique per *placement*, not per saved
+        // config. Two placements of this widget on one page can carry the same
+        // correlationValue (the second configured from a copy of the first),
+        // and then document.querySelector('#c3Chart-<id>') resolves to the
+        // first widget's div for both -- whichever renders last wins and the
+        // other pane sits empty.
+        //
+        // `config.wid` is the host-assigned per-placement id (this is what the
+        // stock dataVisualization / funnelchart widgets key their containers
+        // off). Fall back to correlationValue + $scope.$id, which is unique per
+        // controller instantiation, for hosts that don't inject it.
+        $scope.chartDomId = 'c3Chart-' + ($scope.config.wid ||
+            ($scope.config.correlationValue + '-' + $scope.$id));
         $scope.init = init;
         $scope.errMsg = "No records matching the specified query exist.";
         $scope.isViewPanelPage = $state.current && $state.current.name.indexOf('viewPanel') !== -1;
@@ -280,7 +293,7 @@
                     try { $scope.chart.destroy(); } catch (e) { /* registry-instance shape only */ }
                     $scope.chart = null;
                 }
-                var bindSelector = '#c3Chart-' + $scope.config.correlationValue;
+                var bindSelector = '#' + $scope.chartDomId;
                 var el = document.querySelector(bindSelector);
                 try {
                     if ($scope.activeConnector) {

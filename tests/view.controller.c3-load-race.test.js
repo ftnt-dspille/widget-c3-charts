@@ -125,6 +125,40 @@ describe(`${ctrlName} -- c3 load race`, () => {
         expect($scope.noData).toBe(false);
     });
 
+    test("two instances sharing one correlationValue bind to different divs", () => {
+        // Regression: the bind div was id'd off config.correlationValue alone,
+        // so a second placement carrying the same saved value made both
+        // widgets resolve '#c3Chart-<id>' to the FIRST div -- last render won
+        // and the other pane stayed blank.
+        const bindtos = [];
+        window.c3 = { generate: (cfg) => { bindtos.push(cfg.bindto); return { destroy: () => {} }; } };
+
+        const made = [0, 1].map(() => {
+            const httpResolver = {};
+            const stubs = makeStubs(httpResolver);
+            const inst = instantiate(stubs);
+            return { httpResolver, ...inst };
+        });
+
+        const ids = made.map((m) => m.$scope.chartDomId);
+        expect(ids[0]).not.toBe(ids[1]);
+
+        made.forEach((m) => {
+            const div = document.createElement("div");
+            div.id = m.$scope.chartDomId;
+            document.body.appendChild(div);
+        });
+
+        made.forEach((m) => {
+            for (let i = 0; i < 12 && !m.httpResolver._ok; i++) m.$timeout.flush(50);
+            m.httpResolver._ok({ data: { "hydra:member": [{ count: 1, groupValue: "High" }] } });
+            m.httpResolver._fin();
+            m.$timeout.flush(0);
+        });
+
+        expect(bindtos).toEqual(ids.map((id) => "#" + id));
+    });
+
     test("when window.c3 is already present, renders on the first tick (no retry needed)", () => {
         let generateCalled = 0;
         window.c3 = { generate: () => { generateCalled++; return { destroy: () => {} }; } };
