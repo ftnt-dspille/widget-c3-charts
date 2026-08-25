@@ -6,11 +6,11 @@
 (function () {
     angular
         .module('cybersponse')
-        .controller('c3Charts132DevCtrl', c3Charts132DevCtrl);
+        .controller('c3Charts133DevCtrl', c3Charts133DevCtrl);
 
-    c3Charts132DevCtrl.$inject = ['$scope', '$state', '$timeout', '$resource', '$http', 'API', 'Query', 'chartService', 'config'];
+    c3Charts133DevCtrl.$inject = ['$scope', '$state', '$timeout', '$resource', '$http', 'API', 'Query', 'chartService', 'config'];
 
-    function c3Charts132DevCtrl($scope, $state, $timeout, $resource, $http, API, Query, chartService, config) {
+    function c3Charts133DevCtrl($scope, $state, $timeout, $resource, $http, API, Query, chartService, config) {
         $scope.processing = true;
         $scope.config = config;
 
@@ -25,6 +25,7 @@
         // View options (added in 1.3.0+ -- pre-existing configs default to the
         // legacy "always show, chart only" behavior).
         if ($scope.config.hideIfEmpty === undefined) $scope.config.hideIfEmpty = false;
+        if ($scope.config.hideChartInfo === undefined) $scope.config.hideChartInfo = false;
         $scope.config.viewOption = $scope.config.viewOption || 'chart';
         $scope.showChartPane = $scope.config.viewOption !== 'table';
         $scope.showTablePane = $scope.config.viewOption === 'table' || $scope.config.viewOption === 'both';

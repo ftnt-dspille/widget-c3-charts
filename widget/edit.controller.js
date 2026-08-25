@@ -6,11 +6,11 @@
 (function () {
     angular
         .module('cybersponse')
-        .controller('editC3Charts132DevCtrl', editC3Charts132DevCtrl);
+        .controller('editC3Charts133DevCtrl', editC3Charts133DevCtrl);
 
-    editC3Charts132DevCtrl.$inject = ['$scope', '$state', '$uibModalInstance', 'config', 'appModulesService', 'modelMetadatasService', 'Entity', 'SORT_ORDER', 'CommonUtils', '$timeout', '$q', 'picklistsService'];
+    editC3Charts133DevCtrl.$inject = ['$scope', '$state', '$uibModalInstance', 'config', 'appModulesService', 'modelMetadatasService', 'Entity', 'SORT_ORDER', 'CommonUtils', '$timeout', '$q', 'picklistsService'];
 
-    function editC3Charts132DevCtrl($scope, $state, $uibModalInstance, config, appModulesService, modelMetadatasService, Entity, SORT_ORDER, CommonUtils, $timeout, $q, picklistsService) {
+    function editC3Charts133DevCtrl($scope, $state, $uibModalInstance, config, appModulesService, modelMetadatasService, Entity, SORT_ORDER, CommonUtils, $timeout, $q, picklistsService) {
         // Edit-side equivalents of the chartService helpers. Inlined so the
         // edit modal has no runtime dependency on widgetAssets/js/chartService.js
         // -- that file isn't script-tagged and would otherwise fail injection.
@@ -93,6 +93,9 @@
         $scope.config.countField = $scope.config.countField || '*';
         if ($scope.config.scopeToCurrentRecord === undefined) {
             $scope.config.scopeToCurrentRecord = false;
+        }
+        if ($scope.config.hideChartInfo === undefined) {
+            $scope.config.hideChartInfo = false;
         }
         if ($scope.config.hideIfEmpty === undefined) {
             $scope.config.hideIfEmpty = false;
