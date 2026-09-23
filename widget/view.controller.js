@@ -6,11 +6,11 @@
 (function () {
     angular
         .module('cybersponse')
-        .controller('c3Charts134DevCtrl', c3Charts134DevCtrl);
+        .controller('c3Charts137DevCtrl', c3Charts137DevCtrl);
 
-    c3Charts134DevCtrl.$inject = ['$scope', '$state', '$timeout', '$resource', '$http', 'API', 'Query', 'chartService', 'config'];
+    c3Charts137DevCtrl.$inject = ['$scope', '$state', '$timeout', '$resource', '$http', 'API', 'Query', 'chartService', 'config'];
 
-    function c3Charts134DevCtrl($scope, $state, $timeout, $resource, $http, API, Query, chartService, config) {
+    function c3Charts137DevCtrl($scope, $state, $timeout, $resource, $http, API, Query, chartService, config) {
         $scope.processing = true;
         $scope.config = config;
 
@@ -47,8 +47,12 @@
         // stock dataVisualization / funnelchart widgets key their containers
         // off). Fall back to correlationValue + $scope.$id, which is unique per
         // controller instantiation, for hosts that don't inject it.
-        $scope.chartDomId = 'c3Chart-' + ($scope.config.wid ||
-            ($scope.config.correlationValue + '-' + $scope.$id));
+        // The id is used as a `#selector`, so anything outside [A-Za-z0-9_-]
+        // is replaced: a `.` (e.g. a versioned "c3Charts-1.3.7" wid) makes
+        // querySelector throw and the chart never binds.
+        $scope.chartDomId = ('c3Chart-' + ($scope.config.wid ||
+            ($scope.config.correlationValue + '-' + $scope.$id)))
+            .replace(/[^A-Za-z0-9_-]/g, '-');
         $scope.init = init;
         $scope.errMsg = "No records matching the specified query exist.";
         $scope.isViewPanelPage = $state.current && $state.current.name.indexOf('viewPanel') !== -1;

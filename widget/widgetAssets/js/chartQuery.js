@@ -31,6 +31,21 @@
     return PICKLIST_PATTERNS.some(function (p) { return lower.indexOf(p) !== -1; });
   }
 
+  // How to group by `fieldName`. `fieldKinds` (from chartService, built off
+  // module metadata) is authoritative; the name heuristic is the fallback for
+  // callers without metadata. A lookup must be grouped by a scalar on the
+  // linked record -- `groupby <lookup>` bare is a 500 from /api/query.
+  function groupSpec(fieldName, fieldKinds) {
+    var kind = fieldKinds && fieldKinds[fieldName];
+    if (kind && kind.kind === "lookup") {
+      return { path: fieldName + "." + (kind.display || "name"), picklist: false };
+    }
+    if ((kind && kind.kind === "picklist") || (!kind && isPicklistField(fieldName))) {
+      return { path: fieldName + ".itemValue", picklist: true };
+    }
+    return { path: fieldName, picklist: false };
+  }
+
   function deepClone(o) {
     return o == null ? o : JSON.parse(JSON.stringify(o));
   }
@@ -49,7 +64,7 @@
    *   - bare-relation picklist filters get `type:"object"` so SOAR doesn't
    *     silently mismatch on the related-attribute join.
    */
-  function buildAggregationQuery(config, currentModule, currentRecordId, scopeField) {
+  function buildAggregationQuery(config, currentModule, currentRecordId, scopeField, fieldKinds) {
     var queryObject = deepClone(config.customFilters) || {};
 
     if (!queryObject.filters) queryObject.filters = [];
@@ -122,9 +137,8 @@
       { operator: "count", field: "*", alias: "count" },
     ];
 
-    var groupByField = config.groupByField;
-    if (isPicklistField(groupByField)) {
-      groupByField += ".itemValue";
+    var primary = groupSpec(config.groupByField, fieldKinds);
+    if (primary.picklist) {
       queryObject.aggregates.push({
         operator: "groupby", field: config.groupByField + ".color", alias: "color",
       });
@@ -135,7 +149,7 @@
     }
 
     queryObject.aggregates.push({
-      operator: "groupby", field: groupByField, alias: "groupValue",
+      operator: "groupby", field: primary.path, alias: "groupValue",
     });
 
     // Stacked / two-dimensional groupby. The second dimension becomes the
@@ -143,12 +157,9 @@
     // the X-axis bucket. Picklist names get the same `.itemValue` suffix
     // as the primary so SOAR returns the human label.
     if (config.secondaryGroupByField) {
-      var secondary = config.secondaryGroupByField;
-      if (isPicklistField(secondary)) {
-        secondary += ".itemValue";
-      }
       queryObject.aggregates.push({
-        operator: "groupby", field: secondary, alias: "seriesValue",
+        operator: "groupby", field: groupSpec(config.secondaryGroupByField, fieldKinds).path,
+        alias: "seriesValue",
       });
     }
 
@@ -158,5 +169,6 @@
   return {
     buildAggregationQuery: buildAggregationQuery,
     isPicklistField: isPicklistField,
+    groupSpec: groupSpec,
   };
 });

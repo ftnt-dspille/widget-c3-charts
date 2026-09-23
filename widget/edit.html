@@ -371,11 +371,30 @@
             </div>
         </div>
 
-        <!-- Chart Info Footer (aggregate mode only) -->
+        <!-- Labels (aggregate mode only -- JSON mode charts carry their own spec) -->
         <div class="form-group" data-ng-if="config.dataMode === 'aggregate'">
+            <label class="control-label">Labels</label>
             <div class="checkbox">
                 <label>
-                    <input type="checkbox" data-ng-model="config.hideChartInfo">
+                    <input type="checkbox" data-testid="c3-hide-module-label" data-ng-model="config.hideModuleLabel">
+                    &nbsp;Hide the module name next to the title
+                </label>
+            </div>
+            <div class="checkbox">
+                <label>
+                    <input type="checkbox" data-testid="c3-hide-legend" data-ng-model="config.hideLegend">
+                    &nbsp;Hide the legend
+                </label>
+            </div>
+            <div class="checkbox">
+                <label>
+                    <input type="checkbox" data-testid="c3-hide-axis-label" data-ng-model="config.hideAxisLabel">
+                    &nbsp;Hide the &ldquo;Count&rdquo; axis title
+                </label>
+            </div>
+            <div class="checkbox">
+                <label>
+                    <input type="checkbox" data-testid="c3-hide-chart-info" data-ng-model="config.hideChartInfo">
                     &nbsp;Hide the &ldquo;Showing &hellip; grouped by &hellip;&rdquo; caption under the chart
                 </label>
             </div>
@@ -396,8 +415,8 @@
         </button>
     </div>
 </form>
-<script src="c3Charts-1.3.4/widgetAssets/js/exampleCatalog.js"></script>
+<script src="c3Charts-1.3.7/widgetAssets/js/exampleCatalog.js"></script>
 <!-- Connector registry -- chartType dropdown is populated from window.c3chartsConnectors -->
-<script src="c3Charts-1.3.4/widgetAssets/js/connectors/index.js"></script>
-<script src="c3Charts-1.3.4/widgetAssets/js/connectors/c3Connectors.js"></script>
-<script src="c3Charts-1.3.4/widgetAssets/js/connectors/d3Connectors.js"></script>
+<script src="c3Charts-1.3.7/widgetAssets/js/connectors/index.js"></script>
+<script src="c3Charts-1.3.7/widgetAssets/js/connectors/c3Connectors.js"></script>
+<script src="c3Charts-1.3.7/widgetAssets/js/connectors/d3Connectors.js"></script>

@@ -117,8 +117,42 @@
             // before this service is instantiated.
             return window.c3chartsChartQuery.buildAggregationQuery(
                 config, currentModule, currentRecordId,
-                relationAttributeName(config.relatedModule, currentModule)
+                relationAttributeName(config.relatedModule, currentModule),
+                groupFieldKinds(config)
             );
+        }
+
+        /**
+         * {fieldName: {kind:'picklist'|'lookup', display}} for the group-by
+         * fields, read from module metadata. A lookup groups by the first
+         * field in its target module's displayName template ("{{ name }}").
+         * Fields metadata can't answer are left out, and chartQuery falls
+         * back to its name heuristic for them.
+         */
+        function groupFieldKinds(config) {
+            if (!modelMetadatasService ||
+                typeof modelMetadatasService.getMetadataByModuleType !== 'function') return null;
+            var meta = modelMetadatasService.getMetadataByModuleType(config.relatedModule);
+            if (!meta) return null;
+            var kinds = {};
+            [config.groupByField, config.secondaryGroupByField].forEach(function(name) {
+                if (!name) return;
+                var attr = (meta.attributes || []).filter(function(a) { return a.name === name; })[0];
+                if (!attr) return;
+                if (attr.formType === 'picklist' || attr.type === 'picklists') {
+                    kinds[name] = { kind: 'picklist' };
+                    return;
+                }
+                // attrTargetModule echoes `type` for scalars too ("string"), so
+                // it only counts as a lookup when that type is a real module.
+                var target = attrTargetModule(attr);
+                var tmeta = target && modelMetadatasService.getMetadataByModuleType(target);
+                if (tmeta) {
+                    var m = /\{\{\s*([A-Za-z0-9_]+)/.exec(tmeta.displayName || '');
+                    kinds[name] = { kind: 'lookup', display: m ? m[1] : 'name' };
+                }
+            });
+            return kinds;
         }
 
         /**
@@ -214,6 +248,18 @@
                 }
             }
 
+            // Axis charts need ONE series spread over N categories. Handing
+            // them the pie shape ([label, count] per group) makes N series of
+            // one point each: every bar lands in category slot 0, the axis
+            // shows only the first label, and the tooltip title reads "0".
+            var AXIS_TYPES = ['bar', 'horizontal-bar', 'stacked-bar', 'line', 'area', 'stacked-area'];
+            var singleSeriesAxis = !hasSeries && AXIS_TYPES.indexOf(renderType) !== -1;
+            if (singleSeriesAxis) {
+                xCategories = columns.map(function (c) { return c[0]; });
+                columns = [['Count'].concat(columns.map(function (c) { return c[1]; }))];
+                chartData.legend = { show: false };
+            }
+
             chartData.data.columns = columns;
 
             if (xCategories) {
@@ -256,7 +302,7 @@
                         type: 'category',
                         categories: hasSeries ? xCategories : columns.map(col => col[0]),
                     };
-                    chartData.axis.y = { label: 'Count' };
+                    chartData.axis.y = countAxis(columns, hasSeries);
                     if (renderType === 'bar' || renderType === 'stacked-bar' || renderType === 'horizontal-bar') {
                         chartData.bar = { width: { ratio: 0.8 } };
                     }
@@ -269,7 +315,7 @@
                         type: 'category',
                         categories: hasSeries ? xCategories : columns.map(col => col[0]),
                     };
-                    chartData.axis.y = { label: 'Count' };
+                    chartData.axis.y = countAxis(columns, hasSeries);
                     if (renderType === 'line') {
                         chartData.point = { show: true };
                     }
@@ -284,13 +330,23 @@
                         colors[item.groupValue] = item.color;
                     }
                 });
-                chartData.data.colors = colors;
+                if (singleSeriesAxis) {
+                    // One series, so color per bar by its category's picklist color.
+                    chartData.data.color = function (color, d) {
+                        var cat = d && d.index != null ? xCategories[d.index] : null;
+                        return (cat != null && colors[cat]) || color;
+                    };
+                } else {
+                    chartData.data.colors = colors;
+                }
             }
 
             // Add tooltips
             chartData.tooltip = {
                 format: {
-                    title: function (d) { return d; },
+                    title: function (d) {
+                        return xCategories && xCategories[d] != null ? xCategories[d] : d;
+                    },
                     value: function (value, ratio, id) {
                         var format = d3.format(',');
                         return format(value) + (ratio ? ' (' + Math.round(ratio * 100) + '%)' : '');
@@ -298,7 +354,38 @@
                 }
             };
 
+            // Viewer-facing label toggles (edit modal → Labels).
+            if (config.hideLegend) chartData.legend = { show: false };
+            if (config.hideAxisLabel && chartData.axis && chartData.axis.y) {
+                delete chartData.axis.y.label;
+            }
+
             return chartData;
+        }
+
+        // Counts are whole numbers, so the value axis must never tick at 0.2.
+        // Small ranges get an explicit 0..max tick per integer; larger ones let
+        // c3 pick ticks and blank any fractional label.
+        function countAxis(columns, stacked) {
+            var max = 0;
+            if (stacked) {
+                var len = columns.reduce(function (n, c) { return Math.max(n, c.length - 1); }, 0);
+                for (var i = 1; i <= len; i++) {
+                    max = Math.max(max, columns.reduce(function (s, c) { return s + (Number(c[i]) || 0); }, 0));
+                }
+            } else {
+                columns.forEach(function (c) {
+                    c.slice(1).forEach(function (v) { max = Math.max(max, Number(v) || 0); });
+                });
+            }
+            var tick = {
+                format: function (d) { return Math.round(d) === d ? d : ''; }
+            };
+            if (max <= 10) {
+                tick.values = [];
+                for (var t = 0; t <= Math.max(max, 1); t++) tick.values.push(t);
+            }
+            return { label: 'Count', min: 0, padding: { bottom: 0 }, tick: tick };
         }
 
         // ---- Gauge formatter ----------------------------------------------

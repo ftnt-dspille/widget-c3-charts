@@ -161,6 +161,50 @@ describe("chartService.buildAggregationQuery", () => {
         expect(q.filters.some((f) => f.field === "ztpf_run_groups.uuid")).toBe(false);
     });
 
+    // Metadata shape captured from a live 8.0 ZTPF box. Regression: Stack
+    // Series By = Device (a lookup) went out as bare `groupby ztpfDevices`,
+    // which /api/query answers with a 500 -- the stacked chart never drew.
+    const ztpMeta = {
+        getMetadataByModuleType(type) {
+            if (type === "ztpf_device_automation_steps") return { attributes: [
+                { name: "name", type: "string", formType: "text" },
+                { name: "queueStatus", type: "picklists", formType: "picklist" },
+                { name: "ztpfDevices", type: "ztpf_devices", formType: "lookup",
+                  dataSource: { model: "ztpf_devices" } },
+            ] };
+            if (type === "ztpf_devices") return { displayName: "{{ name }}", attributes: [] };
+            return null;
+        }
+    };
+    const aggFields = (q) => Object.fromEntries(q.aggregates.map((a) => [a.alias, a.field]));
+
+    test("stacked: a lookup series groups by the target's display field", () => {
+        const q = loadWidgetService(ztpMeta).buildAggregationQuery({
+            relatedModule: "ztpf_device_automation_steps", customFilters: {},
+            groupByField: "queueStatus", secondaryGroupByField: "ztpfDevices",
+        });
+        expect(aggFields(q).seriesValue).toBe("ztpfDevices.name");
+        // picklist found by metadata, not by the field name containing "status"
+        expect(aggFields(q).groupValue).toBe("queueStatus.itemValue");
+        expect(aggFields(q).color).toBe("queueStatus.color");
+    });
+
+    test("a lookup primary group-by also gets the display field", () => {
+        const q = loadWidgetService(ztpMeta).buildAggregationQuery({
+            relatedModule: "ztpf_device_automation_steps", customFilters: {},
+            groupByField: "ztpfDevices",
+        });
+        expect(aggFields(q).groupValue).toBe("ztpfDevices.name");
+    });
+
+    test("a scalar whose type names no module is not mistaken for a lookup", () => {
+        const q = loadWidgetService(ztpMeta).buildAggregationQuery({
+            relatedModule: "ztpf_device_automation_steps", customFilters: {},
+            groupByField: "name",
+        });
+        expect(aggFields(q).groupValue).toBe("name");
+    });
+
     test("scoped: falls back to the module type when metadata cannot answer", () => {
         const svc = loadWidgetService({ getMetadataByModuleType: () => null });
         const q = svc.buildAggregationQuery(
@@ -521,13 +565,9 @@ describe("chartService.formatChartData -- single-dim topN", () => {
             { groupValue: "Elastic",  count: 14 },
         ];
         const out = service.formatChartData(rows, { chartType: "bar", topN: 2 });
-        // Sorted desc, then top-2 kept + Other.
-        const labels = out.data.columns.map((c) => c[0]);
-        expect(labels[0]).toBe("Armis");
-        expect(labels[1]).toBe("Splunk");
-        expect(labels[2]).toBe("Other");
-        const otherCount = out.data.columns.find((c) => c[0] === "Other")[1];
-        expect(otherCount).toBe(22 + 9 + 14);
+        // Sorted desc, then top-2 kept + Other -- one series over the categories.
+        expect(out.axis.x.categories).toEqual(["Armis", "Splunk", "Other"]);
+        expect(out.data.columns).toEqual([["Count", 938, 31, 22 + 9 + 14]]);
     });
 
     test("topN is a no-op when count <= topN", () => {
@@ -536,7 +576,7 @@ describe("chartService.formatChartData -- single-dim topN", () => {
             { groupValue: "B", count: 2 },
         ];
         const out = service.formatChartData(rows, { chartType: "bar", topN: 5 });
-        expect(out.data.columns.map((c) => c[0])).toEqual(["A", "B"]);
+        expect(out.axis.x.categories).toEqual(["A", "B"]);
     });
 
     test("topN <= 0 / unset is a no-op", () => {
@@ -546,6 +586,80 @@ describe("chartService.formatChartData -- single-dim topN", () => {
             { groupValue: "C", count: 1 },
         ];
         const out = service.formatChartData(rows, { chartType: "bar" });
-        expect(out.data.columns.length).toBe(3);
+        expect(out.axis.x.categories.length).toBe(3);
+    });
+});
+
+describe("chartService.formatChartData -- single-dim axis charts", () => {
+    let service;
+    beforeAll(() => { service = loadWidgetService(); });
+
+    const rows = [
+        { groupValue: "Canceled", count: 2, color: "#808080" },
+        { groupValue: "Complete", count: 2, color: "#48f209" },
+        { groupValue: "Fail",     count: 1, color: "#ea0707" },
+    ];
+
+    // Regression: the pie shape ([label, count] per group) on an axis chart
+    // made N one-point series -- every bar in slot 0, only the first label on
+    // the axis, tooltip title "0".
+    test.each(["bar", "horizontal-bar", "line"])("%s: one series, one category per group", (type) => {
+        const out = service.formatChartData(rows, { chartType: type });
+        expect(out.data.columns).toEqual([["Count", 2, 2, 1]]);
+        expect(out.axis.x.categories).toEqual(["Canceled", "Complete", "Fail"]);
+        expect(out.legend).toEqual({ show: false });
+    });
+
+    test("bars keep their picklist color per category", () => {
+        const out = service.formatChartData(rows, { chartType: "horizontal-bar" });
+        expect(out.data.colors).toBeUndefined();
+        expect(out.data.color("#000", { index: 0 })).toBe("#808080");
+        expect(out.data.color("#000", { index: 2 })).toBe("#ea0707");
+        expect(out.data.color("#000", "Count")).toBe("#000");
+    });
+
+    test("tooltip title is the category name, not its index", () => {
+        const out = service.formatChartData(rows, { chartType: "bar" });
+        expect(out.tooltip.format.title(1)).toBe("Complete");
+    });
+
+    test("count axis ticks whole numbers only", () => {
+        const out = service.formatChartData(rows, { chartType: "horizontal-bar" });
+        expect(out.axis.y.tick.values).toEqual([0, 1, 2]);
+        expect(out.axis.y.tick.format(0.2)).toBe("");
+        expect(out.axis.y.tick.format(2)).toBe(2);
+    });
+
+    test("large counts leave tick placement to c3 but still blank fractions", () => {
+        const big = [{ groupValue: "A", count: 400 }, { groupValue: "B", count: 12 }];
+        const out = service.formatChartData(big, { chartType: "bar" });
+        expect(out.axis.y.tick.values).toBeUndefined();
+        expect(out.axis.y.tick.format(12.5)).toBe("");
+    });
+
+    test("stacked count axis sizes to the tallest stack, not the tallest segment", () => {
+        const rows2 = [
+            { groupValue: "Complete", seriesValue: "dev1", count: 3 },
+            { groupValue: "Complete", seriesValue: "dev2", count: 4 },
+        ];
+        const out = service.formatChartData(rows2, { chartType: "stacked-bar", secondaryGroupByField: "device" });
+        expect(out.axis.y.tick.values).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    });
+
+    test("hideLegend / hideAxisLabel strip those labels", () => {
+        const out = service.formatChartData(rows, { chartType: "pie", hideLegend: true });
+        expect(out.legend).toEqual({ show: false });
+        const bar = service.formatChartData(rows, { chartType: "bar", hideAxisLabel: true });
+        expect(bar.axis.y.label).toBeUndefined();
+        expect(bar.axis.y.tick).toBeDefined();
+        const plain = service.formatChartData(rows, { chartType: "pie" });
+        expect(plain.legend).toBeUndefined();
+        expect(service.formatChartData(rows, { chartType: "bar" }).axis.y.label).toBe("Count");
+    });
+
+    test("pie keeps one column per slice", () => {
+        const out = service.formatChartData(rows, { chartType: "pie" });
+        expect(out.data.columns).toEqual([["Canceled", 2], ["Complete", 2], ["Fail", 1]]);
+        expect(out.data.colors).toEqual({ Canceled: "#808080", Complete: "#48f209", Fail: "#ea0707" });
     });
 });
