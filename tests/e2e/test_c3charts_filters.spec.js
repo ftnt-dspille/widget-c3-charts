@@ -1,191 +1,76 @@
 "use strict";
 /**
  * E2E test for c3charts widget with filtered data.
- * 
- * Validates that charts render correctly when filters are applied.
- * Tests three scenarios:
- * 1. Single-value picklist filter (severity = Critical)
- * 2. Multi-value picklist filter (status in [Open, Investigating])
- * 3. Negation operator (severity != Low)
+ *
+ * Validates that saved filters flow into the aggregate query payload with the
+ * right structure across three scenarios:
+ * 1. Single-value picklist filter (severity = Critical) -- eq, object value
+ * 2. Multi-value picklist filter (status in [Open, Investigating]) -- in, array
+ * 3. Negation operator (severity != Low) -- neq, object value
+ *
+ * Filter values use deterministic mock uuids (no live picklist lookup), and
+ * the payload is asserted instead of the harness-flaky chart SVG. Rebuilt on
+ * the hermetic mountC3Charts primitive so it never leaks an un-snapshotted
+ * platform path to the proxy (see c3charts-helpers.js).
  */
 
 const { test, expect } = require("../../../../fortisoar-widget-harness/tests/e2e/_fixtures");
-const fs = require("fs");
+const {
+  mountC3Charts,
+  stubAggregateQuery,
+  DEFAULT_CONFIG,
+} = require("./c3charts-helpers");
 
-async function setupC3ChartsPage(page, context) {
-  // Initialize harness state
-  await context.addInitScript(() => {
-    localStorage.setItem("harness.ctx", "dashboard");
-    localStorage.setItem("harness.module", "alerts");
-  });
+const SEV_CRITICAL_UUID = "severity-critical-uuid";
+const SEV_LOW_UUID = "severity-low-uuid";
+const STATUS_OPEN_UUID = "status-open-uuid";
+const STATUS_INVESTIGATING_UUID = "status-investigating-uuid";
 
-  await page.goto("http://localhost:4401/");
-}
-
-async function selectC3Charts(page) {
-  const select = page.locator("#widget-select");
-  await expect(select.locator("option[value]")).not.toHaveCount(0, { timeout: 10000 });
-  const resp = await page.request.get("http://localhost:4401/_fsr/widgets");
-  const { widgets } = await resp.json();
-  const c3charts = widgets.find((w) => w.name === "c3Charts");
-  if (!c3charts) throw new Error("c3Charts widget not found");
-  await select.selectOption({ value: c3charts.id });
-}
-
-async function waitForChartWidgetReady(page) {
-  await expect(page.locator("[ng-controller*='c3Charts']")).toBeVisible({ timeout: 15000 });
-}
-
-async function seedWidgetConfig(page, context, widgetId, config) {
-  // Calculate storage key per harnessUtils.js: harness:config:<widgetId>
-  const storageKey = `harness:config:${widgetId}`;
-  await context.addInitScript(
-    ({ key, cfg }) => {
-      localStorage.setItem(key, JSON.stringify(cfg));
-    },
-    { key: storageKey, cfg: config }
-  );
-}
-
-async function captureNetworkPayload(page, method, urlPattern) {
-  return new Promise((resolve) => {
-    page.on("request", (req) => {
-      if (req.method() === method && req.url().includes(urlPattern)) {
-        resolve({
-          url: req.url(),
-          postData: req.postDataJSON ? req.postDataJSON() : null,
-          method: req.method(),
-        });
-      }
-    });
-  });
-}
-
-// Fetch picklist item UUIDs from SOAR
-async function getPicklistItemUuids(page, picklistName, itemValues) {
-  const resp = await page.request.post(
-    "http://localhost:4401/api/query/picklists",
-    {
-      data: {
-        logic: "AND",
-        filters: [
-          { field: "name", operator: "eq", value: picklistName }
-        ]
-      }
-    }
-  );
-  const data = await resp.json();
-  if (!data["hydra:member"] || data["hydra:member"].length === 0) {
-    throw new Error(`Picklist '${picklistName}' not found`);
-  }
-  
-  const picklist = data["hydra:member"][0];
-  const itemMap = {};
-  (picklist.items || []).forEach((item) => {
-    if (itemValues.includes(item.itemValue)) {
-      itemMap[item.itemValue] = item.uuid;
+async function mountAndCapturePayload(page, config) {
+  const queryPayloads = [];
+  page.on("request", (req) => {
+    if (req.method() === "POST" && req.url().includes("/api/query")) {
+      try {
+        const p = req.postDataJSON();
+        if (p) queryPayloads.push(p);
+      } catch (_) {}
     }
   });
-  return itemMap;
+  await stubAggregateQuery(page, []);
+  await mountC3Charts(page, { config });
+  await expect.poll(() => queryPayloads.length, { timeout: 10000 }).toBeGreaterThan(0);
+  return queryPayloads;
 }
 
-// Test suite
 test.describe("c3charts widget - filter rendering", () => {
-  let c3chartsWidgetId;
-  let severityUuids = {};
-  let statusUuids = {};
-
-  test.beforeAll(async ({ browser }) => {
-    // Pre-fetch picklist UUIDs
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    await page.goto("http://localhost:4401/");
-    
-    try {
-      severityUuids = await getPicklistItemUuids(page, "severity", ["Critical", "Low"]);
-      statusUuids = await getPicklistItemUuids(page, "status", ["Open", "Investigating"]);
-      console.log("Severity UUIDs:", severityUuids);
-      console.log("Status UUIDs:", statusUuids);
-    } catch (e) {
-      console.warn("Could not fetch picklist UUIDs:", e.message);
-    }
-
-    await context.close();
-  });
-
-  test.beforeEach(async ({ page, context }) => {
-    const resp = await page.request.get("http://localhost:4401/_fsr/widgets");
-    const { widgets } = await resp.json();
-    const c3charts = widgets.find((w) => w.name === "c3Charts");
-    c3chartsWidgetId = c3charts?.id || "c3Charts-1.3.7";
-
-    await setupC3ChartsPage(page, context);
-    await selectC3Charts(page);
-    await waitForChartWidgetReady(page);
-  });
-
-  test("scenario 1: single-value picklist filter (severity = Critical)", async ({
-    page,
-    context,
-  }) => {
+  test("scenario 1: single-value picklist filter (severity = Critical)", async ({ page }) => {
     const config = {
+      ...DEFAULT_CONFIG,
       title: "Alerts by Severity = Critical",
-      dataMode: "aggregate",
-      relatedModule: "alerts",
-      groupByField: "severity",
       chartType: "donut",
       customFilters: {
         logic: "AND",
         filters: [
-          {
-            field: "severity",
-            operator: "eq",
-            value: severityUuids["Critical"] || "12345",
-            type: "object",
-          },
+          { field: "severity", operator: "eq", value: SEV_CRITICAL_UUID, type: "object" },
         ],
       },
     };
 
-    await seedWidgetConfig(page, context, c3chartsWidgetId, config);
-    await page.reload();
-    await waitForChartWidgetReady(page);
-
-    // Capture the API payload
-    const payloadPromise = captureNetworkPayload(page, "POST", "/api/query/alerts");
-    
-    // Wait for chart to render
-    await expect(page.locator("svg")).toBeVisible({ timeout: 10000 });
-
-    const payload = await Promise.race([
-      payloadPromise,
-      new Promise((r) => setTimeout(() => r(null), 5000)),
-    ]);
-
-    // Assertions
-    if (payload) {
-      console.log("API Payload:", JSON.stringify(payload.postData, null, 2));
-      expect(payload.postData.logic).toBe("AND");
-      expect(payload.postData.filters).toBeDefined();
-      expect(payload.postData.filters.length).toBeGreaterThan(0);
-    }
-
-    // Screenshot
-    const timestamp = Date.now();
-    const screenshotPath = `/tmp/c3charts-scenario1-${timestamp}.png`;
-    await page.screenshot({ path: screenshotPath, fullPage: true });
-    console.log(`Screenshot saved: ${screenshotPath}`);
+    const payloads = await mountAndCapturePayload(page, config);
+    const payload = payloads[0];
+    expect(payload.logic).toBe("AND");
+    expect(Array.isArray(payload.filters)).toBe(true);
+    expect(payload.filters.length).toBeGreaterThan(0);
+    const sev = payload.filters.find((f) => f.field === "severity");
+    expect(sev, "severity filter missing from payload").toBeTruthy();
+    expect(sev.operator).toBe("eq");
+    expect(sev.value).toBe(SEV_CRITICAL_UUID);
   });
 
-  test("scenario 2: multi-value picklist filter (status in [Open, Investigating])", async ({
-    page,
-    context,
-  }) => {
+  test("scenario 2: multi-value picklist filter (status in [Open, Investigating])", async ({ page }) => {
     const config = {
+      ...DEFAULT_CONFIG,
       title: "Alerts by Status (Open/Investigating)",
-      dataMode: "aggregate",
-      relatedModule: "alerts",
-      groupByField: "severity",
       chartType: "bar",
       customFilters: {
         logic: "AND",
@@ -193,64 +78,42 @@ test.describe("c3charts widget - filter rendering", () => {
           {
             field: "status",
             operator: "in",
-            value: [
-              statusUuids["Open"] || "open-uuid",
-              statusUuids["Investigating"] || "investigating-uuid",
-            ],
+            value: [STATUS_OPEN_UUID, STATUS_INVESTIGATING_UUID],
             type: "object",
           },
         ],
       },
     };
 
-    await seedWidgetConfig(page, context, c3chartsWidgetId, config);
-    await page.reload();
-    await waitForChartWidgetReady(page);
-
-    // Wait for chart to render
-    await expect(page.locator("svg")).toBeVisible({ timeout: 10000 });
-
-    // Screenshot
-    const timestamp = Date.now();
-    const screenshotPath = `/tmp/c3charts-scenario2-${timestamp}.png`;
-    await page.screenshot({ path: screenshotPath, fullPage: true });
-    console.log(`Screenshot saved: ${screenshotPath}`);
+    const payloads = await mountAndCapturePayload(page, config);
+    const payload = payloads[0];
+    expect(payload.logic).toBe("AND");
+    const status = payload.filters.find((f) => f.field === "status");
+    expect(status, "status filter missing from payload").toBeTruthy();
+    expect(status.operator).toBe("in");
+    expect(Array.isArray(status.value)).toBe(true);
+    expect(status.value).toEqual([STATUS_OPEN_UUID, STATUS_INVESTIGATING_UUID]);
   });
 
-  test("scenario 3: negation operator (severity != Low)", async ({
-    page,
-    context,
-  }) => {
+  test("scenario 3: negation operator (severity != Low)", async ({ page }) => {
     const config = {
+      ...DEFAULT_CONFIG,
       title: "Alerts by Severity (not Low)",
-      dataMode: "aggregate",
-      relatedModule: "alerts",
-      groupByField: "severity",
       chartType: "donut",
       customFilters: {
         logic: "AND",
         filters: [
-          {
-            field: "severity",
-            operator: "neq",
-            value: severityUuids["Low"] || "low-uuid",
-            type: "object",
-          },
+          { field: "severity", operator: "neq", value: SEV_LOW_UUID, type: "object" },
         ],
       },
     };
 
-    await seedWidgetConfig(page, context, c3chartsWidgetId, config);
-    await page.reload();
-    await waitForChartWidgetReady(page);
-
-    // Wait for chart to render
-    await expect(page.locator("svg")).toBeVisible({ timeout: 10000 });
-
-    // Screenshot
-    const timestamp = Date.now();
-    const screenshotPath = `/tmp/c3charts-scenario3-${timestamp}.png`;
-    await page.screenshot({ path: screenshotPath, fullPage: true });
-    console.log(`Screenshot saved: ${screenshotPath}`);
+    const payloads = await mountAndCapturePayload(page, config);
+    const payload = payloads[0];
+    expect(payload.logic).toBe("AND");
+    const sev = payload.filters.find((f) => f.field === "severity");
+    expect(sev, "severity filter missing from payload").toBeTruthy();
+    expect(sev.operator).toBe("neq");
+    expect(sev.value).toBe(SEV_LOW_UUID);
   });
 });

@@ -5,32 +5,7 @@
  */
 
 const { test, expect } = require("../../../../fortisoar-widget-harness/tests/e2e/_fixtures");
-
-async function setupC3ChartsPage(page) {
-  await page.addInitScript(() => {
-    localStorage.setItem("harness.ctx", "dashboard");
-  });
-
-  await page.route("**/api/**", (route) => {
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({}),
-    });
-  });
-
-  await page.goto("/");
-}
-
-async function selectC3Charts(page) {
-  const select = page.locator("#widget-select");
-  await expect(select.locator("option[value]")).not.toHaveCount(0, { timeout: 10000 });
-  const resp = await page.request.get("/_fsr/widgets");
-  const { widgets } = await resp.json();
-  const c3charts = widgets.find((w) => w.name === "c3Charts");
-  if (!c3charts) throw new Error("c3Charts widget not found");
-  await select.selectOption({ value: c3charts.id });
-}
+const { setupC3ChartsPage, selectC3Charts } = require("./c3charts-helpers");
 
 async function waitForChartWidgetReady(page) {
   await expect(page.locator("[ng-controller*='c3Charts']")).toBeVisible({ timeout: 15000 });

@@ -189,6 +189,24 @@ describe("chartService.buildAggregationQuery", () => {
         expect(aggFields(q).color).toBe("queueStatus.color");
     });
 
+    test("stacked: a picklist series requests its color via seriesColor", () => {
+        const q = loadWidgetService(ztpMeta).buildAggregationQuery({
+            relatedModule: "ztpf_device_automation_steps", customFilters: {},
+            groupByField: "ztpfDevices", secondaryGroupByField: "queueStatus",
+        });
+        expect(aggFields(q).seriesValue).toBe("queueStatus.itemValue");
+        expect(aggFields(q).seriesColor).toBe("queueStatus.color");
+    });
+
+    test("stacked: a lookup series does not request seriesColor", () => {
+        const q = loadWidgetService(ztpMeta).buildAggregationQuery({
+            relatedModule: "ztpf_device_automation_steps", customFilters: {},
+            groupByField: "queueStatus", secondaryGroupByField: "ztpfDevices",
+        });
+        expect(aggFields(q).seriesColor).toBeUndefined();
+        expect(aggFields(q).seriesValue).toBe("ztpfDevices.name");
+    });
+
     test("a lookup primary group-by also gets the display field", () => {
         const q = loadWidgetService(ztpMeta).buildAggregationQuery({
             relatedModule: "ztpf_device_automation_steps", customFilters: {},
@@ -549,6 +567,36 @@ describe("chartService.formatChartData -- pivotForStacked", () => {
         const s = out.data.columns.find((c) => c[0] === "S");
         // A=100, B=80, Other=5+3+1=9
         expect(s).toEqual(["S", 100, 80, 9]);
+    });
+
+    test("stacked series take the picklist color keyed by seriesValue", () => {
+        const rows = [
+            { groupValue: "dev1", seriesValue: "Canceled", count: 2, seriesColor: "#808080" },
+            { groupValue: "dev1", seriesValue: "Complete", count: 3, seriesColor: "#48f209" },
+            { groupValue: "dev2", seriesValue: "Fail",     count: 1, seriesColor: "#ea0707" },
+        ];
+        const out = service.formatChartData(rows, {
+            chartType: "stacked-bar", secondaryGroupByField: "status",
+        });
+        // Series colors keyed by the stack dimension, not the X bucket.
+        expect(out.data.colors).toEqual({
+            Canceled: "#808080",
+            Complete: "#48f209",
+            Fail:     "#ea0707",
+        });
+        // No primary-group color function (that path is single-dimension only).
+        expect(out.data.color).toBeUndefined();
+    });
+
+    test("stacked without seriesColor leaves c3's default palette", () => {
+        const rows = [
+            { groupValue: "dev1", seriesValue: "Canceled", count: 2 },
+            { groupValue: "dev1", seriesValue: "Complete", count: 3 },
+        ];
+        const out = service.formatChartData(rows, {
+            chartType: "stacked-bar", secondaryGroupByField: "status",
+        });
+        expect(out.data.colors).toBeUndefined();
     });
 });
 

@@ -6,11 +6,11 @@
 (function () {
     angular
         .module('cybersponse')
-        .controller('c3Charts137DevCtrl', c3Charts137DevCtrl);
+        .controller('c3Charts139DevCtrl', c3Charts139DevCtrl);
 
-    c3Charts137DevCtrl.$inject = ['$scope', '$state', '$timeout', '$resource', '$http', 'API', 'Query', 'chartService', 'config'];
+    c3Charts139DevCtrl.$inject = ['$scope', '$state', '$timeout', '$resource', '$http', 'API', 'Query', 'chartService', 'config'];
 
-    function c3Charts137DevCtrl($scope, $state, $timeout, $resource, $http, API, Query, chartService, config) {
+    function c3Charts139DevCtrl($scope, $state, $timeout, $resource, $http, API, Query, chartService, config) {
         $scope.processing = true;
         $scope.config = config;
 
@@ -48,7 +48,7 @@
         // off). Fall back to correlationValue + $scope.$id, which is unique per
         // controller instantiation, for hosts that don't inject it.
         // The id is used as a `#selector`, so anything outside [A-Za-z0-9_-]
-        // is replaced: a `.` (e.g. a versioned "c3Charts-1.3.7" wid) makes
+        // is replaced: a `.` (e.g. a versioned "c3Charts-1.3.9" wid) makes
         // querySelector throw and the chart never binds.
         $scope.chartDomId = ('c3Chart-' + ($scope.config.wid ||
             ($scope.config.correlationValue + '-' + $scope.$id)))

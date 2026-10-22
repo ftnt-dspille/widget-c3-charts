@@ -322,8 +322,21 @@
                     break;
             }
 
-            // Add colors if available from picklist
-            if (aggregatedData.some(item => item.color)) {
+            // Add colors if available from picklist values. Single-dimension
+            // charts tint each slice/bar by the primary group's picklist color
+            // (`item.color`, keyed by groupValue). Stacked charts tint each
+            // *series* (the stack dimension) by the secondary picklist's color
+            // (`item.seriesColor`, keyed by seriesValue) -- c3 keys series
+            // colors by series id, so the map must be on the stack values.
+            if (aggregatedData.some(item => item.seriesColor)) {
+                var seriesColors = {};
+                aggregatedData.forEach(function(item) {
+                    if (item.seriesColor && item.seriesValue) {
+                        seriesColors[item.seriesValue] = item.seriesColor;
+                    }
+                });
+                chartData.data.colors = seriesColors;
+            } else if (aggregatedData.some(item => item.color)) {
                 var colors = {};
                 aggregatedData.forEach(function(item) {
                     if (item.color && item.groupValue) {

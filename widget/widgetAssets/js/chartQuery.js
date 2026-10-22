@@ -157,10 +157,20 @@
     // the X-axis bucket. Picklist names get the same `.itemValue` suffix
     // as the primary so SOAR returns the human label.
     if (config.secondaryGroupByField) {
+      var secondary = groupSpec(config.secondaryGroupByField, fieldKinds);
       queryObject.aggregates.push({
-        operator: "groupby", field: groupSpec(config.secondaryGroupByField, fieldKinds).path,
-        alias: "seriesValue",
+        operator: "groupby", field: secondary.path, alias: "seriesValue",
       });
+      // When the stack dimension is a picklist, also pull its value color so
+      // stacked charts can tint each series with the picklist color (mirrors
+      // the primary group's `.color` aggregate, keyed by `seriesValue`).
+      if (secondary.picklist) {
+        queryObject.aggregates.push({
+          operator: "groupby",
+          field: config.secondaryGroupByField + ".color",
+          alias: "seriesColor",
+        });
+      }
     }
 
     return queryObject;
